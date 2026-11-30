@@ -253,17 +253,17 @@ describe("recent recipes", () => {
   })
 })
 
-describe("backups", () => {
-  function seed() {
-    const baking = createSection(db, "Baking")
-    createSection(db, "Empty")
-    const scones = createRecipe(db, recipe(baking.id, "Scones"))
-    createRecipe(db, recipe(baking.id, "Bread"))
-    deleteRecipe(db, scones)
-  }
+function seedBakingWithAGapInIds() {
+  const baking = createSection(db, "Baking")
+  createSection(db, "Empty")
+  const scones = createRecipe(db, recipe(baking.id, "Scones"))
+  createRecipe(db, recipe(baking.id, "Bread"))
+  deleteRecipe(db, scones)
+}
 
+describe("backups", () => {
   it("restores an export into another database with the same ids", () => {
-    seed()
+    seedBakingWithAGapInIds()
     const backup = exportLibrary(db)
     const other = openDatabase(":memory:")
     restoreLibrary(other, backup)
@@ -273,7 +273,7 @@ describe("backups", () => {
   })
 
   it("replaces everything that was there", () => {
-    seed()
+    seedBakingWithAGapInIds()
     const backup = exportLibrary(db)
     const other = openDatabase(":memory:")
     const old = createSection(other, "Old")
@@ -287,12 +287,11 @@ describe("backups", () => {
   })
 
   it("leaves the library untouched when the backup is rejected", () => {
-    seed()
+    seedBakingWithAGapInIds()
     const before = exportLibrary(db)
-    const broken = {
-      ...before,
-      recipes: [{ ...before.recipes[0], sectionId: 99 }],
-    }
+    const [kept] = before.recipes
+    if (!kept) throw new Error("The seed left no recipe.")
+    const broken = { ...before, recipes: [{ ...kept, sectionId: 99 }] }
 
     expect(errorCode(() => restoreLibrary(db, broken))).toBe(
       "section-not-found"

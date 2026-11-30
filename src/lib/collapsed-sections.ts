@@ -1,7 +1,3 @@
-/**
- * The sidebar remembers which sections are collapsed in a cookie, so pages
- * render with the same sections open that the user left open.
- */
 export const COLLAPSED_SECTIONS_COOKIE = "collapsed_sections"
 
 export function parseCollapsedSections(value: string | undefined): number[] {

@@ -1,7 +1,8 @@
+import { z } from "astro/zod"
+
 import { ImportError } from "./errors"
 import { PAGE_SIZE_LIMIT } from "./fetch-page"
 
-/** Where to reach a Firecrawl API: Firecrawl Local, a self-hosted server, or Firecrawl Cloud. */
 export interface FirecrawlConfig {
   apiUrl: string
   apiKey?: string
@@ -9,7 +10,17 @@ export interface FirecrawlConfig {
 
 const TIMEOUT_MS = 45_000
 
-/** The Firecrawl API set by `FIRECRAWL_API_URL` (and `FIRECRAWL_API_KEY`), if any. */
+const scrapeResponse = z.object({
+  data: z
+    .object({
+      rawHtml: z.unknown(),
+      blocked: z.unknown(),
+      metadata: z.object({ statusCode: z.unknown() }).partial(),
+    })
+    .partial()
+    .optional(),
+})
+
 export function firecrawlFromEnv(
   env: Record<string, string | undefined> = process.env
 ): FirecrawlConfig | undefined {
@@ -19,11 +30,6 @@ export function firecrawlFromEnv(
   return apiKey ? { apiUrl, apiKey } : { apiUrl }
 }
 
-/**
- * Has Firecrawl load the page at `url`, in a browser if the page needs one,
- * and returns its HTML. Firecrawl applies its own checks to the addresses it
- * connects to; Firecrawl Local refuses private ones unless told otherwise.
- */
 export async function fetchRenderedPage(
   url: string,
   { apiUrl, apiKey }: FirecrawlConfig,
@@ -50,21 +56,17 @@ export async function fetchRenderedPage(
     throw new ImportError("unreachable")
   }
 
-  // HTML is escaped inside the JSON, so allow it room to grow.
   const body = await readLimited(response, 2 * PAGE_SIZE_LIMIT + 64 * 1024)
   if (!response.ok) throw new ImportError("unreachable")
 
-  let data: unknown
+  let parsed: unknown
   try {
-    data = (JSON.parse(body) as { data?: unknown }).data
+    parsed = JSON.parse(body)
   } catch {
     throw new ImportError("unreachable")
   }
-  const { rawHtml, blocked, metadata } = (data ?? {}) as {
-    rawHtml?: unknown
-    blocked?: unknown
-    metadata?: { statusCode?: unknown }
-  }
+  const { rawHtml, blocked, metadata } =
+    scrapeResponse.safeParse(parsed).data?.data ?? {}
   if (blocked === true) throw new ImportError("refused")
   const status = metadata?.statusCode
   if (typeof status === "number" && (status < 200 || status >= 300)) {
@@ -96,7 +98,7 @@ async function readLimited(response: Response, limit: number) {
       chunks.push(chunk)
     }
   } catch (error) {
-    await response.body?.cancel().catch(() => {})
+    await Promise.allSettled([response.body?.cancel()])
     throw error instanceof ImportError ? error : new ImportError("unreachable")
   }
   return Buffer.concat(chunks).toString("utf-8")

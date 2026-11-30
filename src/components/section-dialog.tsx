@@ -1,6 +1,12 @@
 import { IconCheck, IconFolderPlus } from "@tabler/icons-react"
 import { actions, isInputError } from "astro:actions"
-import { useId, useState, useTransition, type ReactElement } from "react"
+import {
+  useId,
+  useRef,
+  useState,
+  useTransition,
+  type ReactElement,
+} from "react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -23,11 +29,8 @@ import { Input } from "@/components/ui/input"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { APP_HUE, HUE_LABELS, HUES, isHue, type Hue } from "@/lib/hues"
 import type { Section } from "@/server/library"
+import { textField } from "@/lib/form"
 
-/**
- * Creates a section, or edits `section` when one is given. `color` is the one
- * picked to start with for a new section.
- */
 export function SectionDialog({
   section,
   color: initialColor = APP_HUE,
@@ -47,33 +50,35 @@ export function SectionDialog({
   const [color, setColor] = useState(section?.color ?? initialColor)
   const [error, setError] = useState<string>()
   const [pending, startTransition] = useTransition()
+  const nameInput = useRef<HTMLInputElement>(null)
 
   function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    const name = new FormData(event.currentTarget).get("name") as string
+    const name = textField(new FormData(event.currentTarget), "name")
 
     startTransition(async () => {
-      const { error } = section
+      const result = section
         ? await actions.updateSection({ id: section.id, name, color })
         : await actions.createSection({ name, color })
-      if (!error) return window.location.reload()
-      setError(isInputError(error) ? error.fields.name?.[0] : error.message)
+      if (!result.error) return window.location.reload()
+      const failure = result.error
+      setError(
+        isInputError(failure) ? failure.fields.name?.[0] : failure.message
+      )
     })
   }
 
   return (
     <Dialog
       open={open}
-      onOpenChange={(open) => {
-        if (!open) setError(undefined)
-        // Each new section starts from the suggested color.
-        if (open && !section) setColor(initialColor)
-        onOpenChange?.(open)
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) setError(undefined)
+        if (nextOpen && !section) setColor(initialColor)
+        onOpenChange?.(nextOpen)
       }}
     >
       {trigger && <DialogTrigger render={trigger}>{children}</DialogTrigger>}
-      {/* The dialog previews the color picked. */}
-      <DialogContent data-hue={color}>
+      <DialogContent data-hue={color} initialFocus={nameInput}>
         <form onSubmit={submit} className="grid gap-6">
           <DialogHeader>
             <DialogTitle>
@@ -90,7 +95,7 @@ export function SectionDialog({
               autoComplete="off"
               aria-invalid={error ? true : undefined}
               required
-              autoFocus
+              ref={nameInput}
             />
             <FieldError>{error}</FieldError>
           </Field>

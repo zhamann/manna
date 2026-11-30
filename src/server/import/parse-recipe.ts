@@ -2,23 +2,22 @@ import { splitLines } from "@/lib/lines"
 import type { RecipeInput } from "@/server/library"
 import { RECIPE_LIMITS } from "@/server/limits"
 
-/** The parts of a recipe an import fills in; the cook picks the section. */
 export type ImportedRecipe = Omit<RecipeInput, "sectionId" | "notes">
 
 type Node = Record<string, unknown>
 
+function isNode(value: unknown): value is Node {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
 const jsonLdScript =
   /<script\b[^>]*\btype\s*=\s*["']?application\/ld\+json\b[^>]*>([\s\S]*?)<\/script\s*>/gi
 
-/**
- * Reads the schema.org Recipe that most recipe sites embed in their pages as
- * JSON-LD for search engines. Returns undefined when the page has none.
- */
 export function parseRecipe(
   html: string,
   sourceUrl: string
 ): ImportedRecipe | undefined {
-  for (const [, script] of html.matchAll(jsonLdScript)) {
+  for (const [, script = ""] of html.matchAll(jsonLdScript)) {
     const node = findRecipe(parseJson(script))
     if (!node) continue
 
@@ -41,10 +40,6 @@ export function parseRecipe(
   return undefined
 }
 
-/**
- * Parses a script's JSON, ignoring whatever wraps it: some pages put it in
- * an HTML comment or a CDATA section.
- */
 function parseJson(script: string): unknown {
   const json = script.replace("<![CDATA[", "").replace("]]>", "")
   const start = json.search(/[[{]/)
@@ -57,7 +52,6 @@ function parseJson(script: string): unknown {
   }
 }
 
-/** Searches JSON-LD, including `@graph` and nested entities, for a Recipe. */
 function findRecipe(value: unknown, depth = 0): Node | undefined {
   if (depth > 8 || !value || typeof value !== "object") return undefined
   if (Array.isArray(value)) {
@@ -67,7 +61,8 @@ function findRecipe(value: unknown, depth = 0): Node | undefined {
     }
     return undefined
   }
-  const node = value as Node
+  if (!isNode(value)) return undefined
+  const node = value
   if (list(node["@type"]).some((type) => typeName(type) === "Recipe")) {
     return node
   }
@@ -78,7 +73,6 @@ function findRecipe(value: unknown, depth = 0): Node | undefined {
   return undefined
 }
 
-/** "Recipe", "schema:Recipe", and "https://schema.org/Recipe" alike. */
 function typeName(type: unknown): string | undefined {
   return typeof type === "string" ? type.split(/[/:#]/).pop() : undefined
 }
@@ -88,14 +82,13 @@ function list(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [value]
 }
 
-/** Steps from a string, a list of strings, HowToSteps, or HowToSections. */
 function instructions(value: unknown, depth = 0): string[] {
   if (depth > 4) return []
   if (typeof value === "string") return paragraphs(value)
   return list(value).flatMap((item): string[] => {
     if (typeof item === "string") return paragraphs(item)
-    if (!item || typeof item !== "object") return []
-    const node = item as Node
+    if (!isNode(item)) return []
+    const node = item
     if (node.itemListElement) {
       return instructions(node.itemListElement, depth + 1)
     }
@@ -103,7 +96,6 @@ function instructions(value: unknown, depth = 0): string[] {
   })
 }
 
-/** Splits text that may be HTML into one entry per paragraph or line. */
 function paragraphs(value: string): string[] {
   const broken = value.replace(/<\s*(?:br|\/p|\/li|\/div)\b[^>]*>/gi, "\n")
   return splitLines(decodeEntities(stripTags(broken)))
@@ -118,7 +110,6 @@ function lines(values: string[]): string[] {
     .map((line) => clip(line, RECIPE_LIMITS.line))
 }
 
-/** One line of plain text, from a string or number that may hold HTML. */
 function text(value: unknown): string {
   return decodeEntities(stripTags(str(value)))
     .replace(/\s+/g, " ")
@@ -135,7 +126,6 @@ function str(value: unknown): string {
   return ""
 }
 
-/** Prefers a yield with words ("4 servings") over a bare number ("4"). */
 function servings(value: unknown): string {
   const yields = list(value).map(text).filter(Boolean)
   return yields.find((item) => /[a-z]/i.test(item)) ?? yields[0] ?? ""
@@ -144,14 +134,13 @@ function servings(value: unknown): string {
 const isoDuration =
   /^P(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$/i
 
-/** Turns an ISO 8601 duration like "PT1H30M" into "1 hr 30 min". */
 function duration(value: unknown): string {
   const raw = text(value)
   const match = isoDuration.exec(raw)
   if (!match || raw.toUpperCase() === "P" || raw.toUpperCase() === "PT") {
     return raw
   }
-  const [days, hours, minutes, seconds] = match
+  const [days = 0, hours = 0, minutes = 0, seconds = 0] = match
     .slice(1)
     .map((part) => Number(part ?? 0))
   const total = Math.round(days * 24 * 60 + hours * 60 + minutes + seconds / 60)
@@ -165,22 +154,16 @@ function clip(value: string, max: number): string {
   return value.length > max ? `${value.slice(0, max - 1).trimEnd()}…` : value
 }
 
-/**
- * Removes tags, spacing out block-level ones but not inline ones like <b>.
- * A tag cut off at the end of the text goes too, and stripping repeats until
- * nothing changes, so no fragment of markup is left behind.
- */
 function stripTags(value: string): string {
-  let text = value.replace(
+  let stripped = value.replace(
     /<\/?(?:p|br|li|ol|ul|div|h\d|tr|td|th)\b[^>]*>/gi,
     " "
   )
-  for (let previous = ""; text !== previous;) {
-    previous = text
-    // Only "<" that starts a tag, so text like "cook to <160°F" stays.
-    text = text.replace(/<[a-z/!?][^>]*(?:>|$)/gi, "")
+  for (let previous = ""; stripped !== previous;) {
+    previous = stripped
+    stripped = stripped.replace(/<[a-z/!?][^>]*(?:>|$)/gi, "")
   }
-  return text
+  return stripped
 }
 
 const namedEntities: Record<string, string> = {

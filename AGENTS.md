@@ -11,8 +11,21 @@ Manna is a simple, fast, self-hosted recipe app. Recipes live in sections shown 
 ## Commands
 
 - `bun run dev`: start the dev server.
-- `bun run build` / `bun run start`: build and run the production server.
+- `bun run build` / `bun run preview`: build and run the production server.
 - `bun run verify`: every check CI runs (types, lint, format, tests). `bun install` turns on Git hooks that format and lint staged files on commit and run `verify` on push. `bun fmt` formats everything with the options in `.prettierrc`, running Prettier itself only for `.astro` files. The linter is Bun's, from the canary pinned in `tools/lint`, because stable Bun doesn't ship it yet. Keep the `run` in the others: `bun test` and `bun build` are Bun's own commands, not these scripts.
+
+## Code
+
+- `bun run lint` runs `bun lint` from the canary in `tools/lint` with the rules in `bunfig.toml`. It's the only linter: don't add oxlint, ESLint or a lint plugin package. Follow what its rules say; don't silence one. If one is wrong for this app, say so in the pull request.
+- No comments, apart from a single-line `// WARNING:` for a hazard someone will step on again. Make the code explain itself with names, types and small functions. Reasons go in the pull request.
+- Keep `.astro` frontmatter to imports, props and calls into `.ts` modules. `bun lint` can't read `.astro` files, so logic there goes unchecked.
+- Read database rows through their zod schemas in `src/server/library.ts`, never with a cast.
+
+## Tests
+
+- Tests run with Vitest, because the server code needs Vite (`node:sqlite`, `import.meta.glob`). Use the real implementation: a real database, and local HTTP servers for the import tests. Use spies only to observe.
+- Code that needs a browser API, like the screen wake lock, isn't tested against a fake of it.
+- Put tests beside their subject as `name.test.ts`; use `it.each` for tables of cases.
 
 ## UI conventions
 

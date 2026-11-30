@@ -8,7 +8,6 @@ import zlib from "node:zlib"
 
 import { ImportError } from "./errors"
 
-/** The largest page, in bytes after decompressing, that an import reads. */
 export const PAGE_SIZE_LIMIT = 5 * 1024 * 1024
 const TIMEOUT_MS = 10_000
 const MAX_REDIRECTS = 5
@@ -16,9 +15,6 @@ const MAX_REDIRECTS = 5
 const USER_AGENT =
   "Mozilla/5.0 (compatible; Manna; +https://github.com/zhamann/manna)"
 
-// Addresses that aren't on the public internet: loopback, private networks,
-// link-local (including cloud metadata services), shared and reserved
-// ranges. IPv4-mapped IPv6 addresses are checked against the IPv4 ranges.
 const nonPublic = new BlockList()
 for (const [network, prefix] of [
   ["0.0.0.0", 8],
@@ -39,20 +35,32 @@ for (const [network, prefix] of [
 ] as const) {
   nonPublic.addSubnet(network, prefix, "ipv4")
 }
-for (const [network, prefix] of [
-  ["::", 96], // Unspecified, loopback, and IPv4-compatible
-  ["64:ff9b:1::", 48], // Local-use IPv4/IPv6 translation
-  ["100::", 64], // Discard
-  ["2001:db8::", 32], // Documentation
-  ["2002::", 16], // 6to4, which can wrap a private IPv4 address
-  ["fc00::", 7], // Unique local
-  ["fe80::", 10], // Link-local
-  ["ff00::", 8], // Multicast
-] as const) {
+const nonPublicIpv6 = [
+  {
+    network: "::",
+    prefix: 96,
+    range: "unspecified, loopback, IPv4-compatible",
+  },
+  {
+    network: "64:ff9b:1::",
+    prefix: 48,
+    range: "local-use IPv4/IPv6 translation",
+  },
+  { network: "100::", prefix: 64, range: "discard" },
+  { network: "2001:db8::", prefix: 32, range: "documentation" },
+  {
+    network: "2002::",
+    prefix: 16,
+    range: "6to4, which can wrap a private IPv4",
+  },
+  { network: "fc00::", prefix: 7, range: "unique local" },
+  { network: "fe80::", prefix: 10, range: "link-local" },
+  { network: "ff00::", prefix: 8, range: "multicast" },
+] as const
+for (const { network, prefix } of nonPublicIpv6) {
   nonPublic.addSubnet(network, prefix, "ipv6")
 }
 
-/** Whether `address` is an IP address on the public internet. */
 export function isPublicAddress(address: string): boolean {
   const version = isIP(address)
   if (!version) return false
@@ -60,25 +68,19 @@ export function isPublicAddress(address: string): boolean {
 }
 
 export interface FetchPageOptions {
-  /** Decides which addresses may be connected to; tests widen it. */
   isAllowed?: (address: string) => boolean
   timeoutMs?: number
 }
 
-/**
- * Downloads the HTML page at `url`, following redirects. Every connection,
- * including each redirect, goes only to allowed (by default, public)
- * addresses. The check runs on the addresses actually connected to, so DNS
- * can't swap in a private one after the check.
- */
+// WARNING: check addresses at connection time, so DNS can't swap in a private one.
 export async function fetchPage(
   url: string,
   { isAllowed = isPublicAddress, timeoutMs = TIMEOUT_MS }: FetchPageOptions = {}
 ): Promise<string> {
   const signal = AbortSignal.timeout(timeoutMs)
-  let target = new URL(url)
+  return follow(new URL(url), 0)
 
-  for (let redirects = 0; ; redirects++) {
+  async function follow(target: URL, redirects: number): Promise<string> {
     const response = await get(target, isAllowed, signal)
     const status = response.statusCode ?? 0
     const location = response.headers.location
@@ -86,13 +88,10 @@ export async function fetchPage(
     if (status >= 300 && status < 400 && location) {
       response.destroy()
       if (redirects === MAX_REDIRECTS) throw new ImportError("unreachable")
-      target = new URL(location, target)
-      continue
+      return follow(new URL(location, target), redirects + 1)
     }
     if (status < 200 || status >= 300) {
       response.destroy()
-      // Many big recipe sites turn away requests that don't come from a
-      // browser; say so rather than suggest the address is wrong.
       const refused = status === 401 || status === 403 || status === 429
       throw new ImportError(refused ? "refused" : "unreachable")
     }
@@ -120,8 +119,7 @@ function get(
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     return Promise.reject(new ImportError("unreachable"))
   }
-  // Node connects to an IP address in the URL without looking it up, so the
-  // lookup below never sees it; check it here instead.
+  // WARNING: Node skips the lookup for an IP address in the URL, so check it here.
   const host = url.hostname.replace(/^\[(.*)\]$/, "$1")
   if (isIP(host) && !isAllowed(host)) {
     return Promise.reject(new ImportError("blocked-address"))
@@ -135,11 +133,12 @@ function get(
     lookup(hostname, { ...options, all: true }, (error, addresses) => {
       if (error) return callback(error, "")
       const allowed = addresses.filter(({ address }) => isAllowed(address))
-      if (!allowed.length) {
+      const [first] = allowed
+      if (!first) {
         return callback(new ImportError("blocked-address"), "")
       }
       if (options.all) return callback(null, allowed)
-      callback(null, allowed[0].address, allowed[0].family)
+      callback(null, first.address, first.family)
     })
   }
 
@@ -204,9 +203,9 @@ function charset(contentType: string): string {
   return /;\s*charset="?([^";\s]+)/i.exec(contentType)?.[1] ?? "utf-8"
 }
 
-function decode(body: Buffer, charset: string): string {
+function decode(body: Buffer, encoding: string): string {
   try {
-    return new TextDecoder(charset).decode(body)
+    return new TextDecoder(encoding).decode(body)
   } catch {
     return new TextDecoder().decode(body)
   }

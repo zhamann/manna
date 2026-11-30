@@ -20,10 +20,10 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import type { ImportedRecipe } from "@/server/import"
 import type { Recipe, Section } from "@/server/library"
+import { textField } from "@/lib/form"
 
 type Errors = Record<string, string[] | undefined>
 
-/** Edits `recipe`, or creates a recipe in `sectionId` when none is given. */
 export function RecipeForm({
   sections,
   recipe,
@@ -42,8 +42,11 @@ export function RecipeForm({
   const [pending, startTransition] = useTransition()
   const formRef = useRef<HTMLFormElement>(null)
 
-  /** Replaces the form's fields with an imported recipe's; keeps the section and notes. */
-  function fill({ ingredients, steps, ...fields }: ImportedRecipe) {
+  function fill({
+    ingredients: importedIngredients,
+    steps: importedSteps,
+    ...fields
+  }: ImportedRecipe) {
     for (const [name, value] of Object.entries(fields)) {
       const control = formRef.current?.elements.namedItem(name)
       if (
@@ -53,8 +56,10 @@ export function RecipeForm({
         control.value = value
       }
     }
-    setIngredients(toRows(ingredients.length ? ingredients : [""]))
-    setSteps(toRows(steps.length ? steps : [""]))
+    setIngredients(
+      toRows(importedIngredients.length ? importedIngredients : [""])
+    )
+    setSteps(toRows(importedSteps.length ? importedSteps : [""]))
     setErrors({})
     setImportedFrom(new URL(fields.sourceUrl).hostname.replace(/^www\./, ""))
   }
@@ -62,7 +67,7 @@ export function RecipeForm({
   function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    const field = (name: string) => (form.get(name) ?? "") as string
+    const field = (name: string) => textField(form, name)
     const input = {
       sectionId: Number(form.get("sectionId")),
       title: field("title"),

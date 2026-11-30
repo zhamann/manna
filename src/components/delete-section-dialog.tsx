@@ -14,7 +14,6 @@ import {
 import { FieldError } from "@/components/ui/field"
 import type { Section } from "@/server/library"
 
-/** Deletes an empty section; explains why a section with recipes can't be. */
 export function DeleteSectionDialog({
   section,
   recipeCount,
@@ -31,18 +30,18 @@ export function DeleteSectionDialog({
 
   function remove() {
     startTransition(async () => {
-      const { error } = await actions.deleteSection({ id: section.id })
-      if (!error) return window.location.reload()
-      setError(error.message)
+      const result = await actions.deleteSection({ id: section.id })
+      if (!result.error) return window.location.reload()
+      setError(result.error.message)
     })
   }
 
   return (
     <AlertDialog
       open={open}
-      onOpenChange={(open) => {
-        if (!open) setError(undefined)
-        onOpenChange(open)
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) setError(undefined)
+        onOpenChange(nextOpen)
       }}
     >
       <AlertDialogContent>

@@ -3,15 +3,12 @@ import { useEffect } from "react"
 import { useSidebar } from "@/components/ui/sidebar"
 import { readSwipe, type Point } from "@/lib/swipe"
 
-/** Elements where a sideways drag moves the caret or selects text. */
 const TEXT_ENTRY = "input, textarea, select, [contenteditable]"
 
-/** Whether something under the finger would scroll sideways instead. */
 function scrollsSideways(target: Element | null, direction: "left" | "right") {
   for (let el = target; el; el = el.parentElement) {
     const { overflowX } = getComputedStyle(el)
     if (overflowX !== "auto" && overflowX !== "scroll") continue
-    // Swiping right reveals what's to the left, and vice versa.
     if (
       direction === "right"
         ? el.scrollLeft > 0
@@ -22,10 +19,6 @@ function scrollsSideways(target: Element | null, direction: "left" | "right") {
   return false
 }
 
-/**
- * On phones, swiping right opens the sidebar and swiping left closes it.
- * Renders nothing; place it inside `SidebarProvider`.
- */
 export function SidebarSwipe() {
   const { isMobile, openMobile, setOpenMobile } = useSidebar()
 
@@ -38,14 +31,14 @@ export function SidebarSwipe() {
       const touch = event.touches[0]
       target = event.target instanceof Element ? event.target : null
       start =
-        event.touches.length === 1 && !target?.closest(TEXT_ENTRY)
+        touch && event.touches.length === 1 && !target?.closest(TEXT_ENTRY)
           ? { x: touch.clientX, y: touch.clientY }
           : undefined
     }
 
     function onTouchMove(event: TouchEvent) {
-      if (!start) return
       const touch = event.touches[0]
+      if (!start || !touch) return
       const swipe = readSwipe(start, { x: touch.clientX, y: touch.clientY })
       if (!swipe) return
       start = undefined

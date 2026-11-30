@@ -1,46 +1,25 @@
-type WakeLockNavigator = { wakeLock?: Pick<WakeLock, "request"> }
-type WakeLockDocument = Pick<
-  Document,
-  "visibilityState" | "addEventListener" | "removeEventListener"
->
-
 export interface ScreenWakeLock {
-  /**
-   * Keeps the screen on from now until `disable`, where the browser allows.
-   * Resolves to whether the screen is being kept on right away. Safari only
-   * allows it while handling a tap or key press, so call this from one.
-   */
   enable(): Promise<boolean>
-  /** Lets the screen sleep again. */
   disable(): void
-  /** Disables and stops listening for good. */
   stop(): void
 }
 
-export function canKeepScreenAwake(nav: WakeLockNavigator = navigator) {
-  return Boolean(nav.wakeLock)
+export function canKeepScreenAwake() {
+  return "wakeLock" in navigator
 }
 
-/**
- * Holds a screen wake lock while enabled, reporting whether it holds one.
- * Browsers drop the lock when the page is hidden, so this asks again when the
- * page comes back; Safari refuses that without a tap, and reports it as off.
- */
 export function screenWakeLock(
-  onChange: (held: boolean) => void,
-  nav: WakeLockNavigator = navigator,
-  doc: WakeLockDocument = document
+  onChange: (held: boolean) => void
 ): ScreenWakeLock {
   let lock: WakeLockSentinel | undefined
   let enabled = false
 
   async function request(): Promise<boolean> {
     if (lock) return true
-    if (!enabled || !nav.wakeLock || doc.visibilityState !== "visible")
-      return false
+    if (!enabled || !canKeepScreenAwake()) return false
+    if (document.visibilityState !== "visible") return false
     try {
-      const sentinel = await nav.wakeLock.request("screen")
-      // Disabled while waiting, or another request got there first.
+      const sentinel = await navigator.wakeLock.request("screen")
       if (!enabled || lock) {
         await sentinel.release()
         return Boolean(lock)
@@ -54,7 +33,6 @@ export function screenWakeLock(
       onChange(true)
       return true
     } catch {
-      // Denied, or unsupported (e.g. plain HTTP); the screen may dim.
       return false
     }
   }
@@ -68,7 +46,7 @@ export function screenWakeLock(
   }
 
   const onVisibilityChange = () => void request()
-  doc.addEventListener("visibilitychange", onVisibilityChange)
+  document.addEventListener("visibilitychange", onVisibilityChange)
 
   return {
     enable() {
@@ -77,7 +55,7 @@ export function screenWakeLock(
     },
     disable,
     stop() {
-      doc.removeEventListener("visibilitychange", onVisibilityChange)
+      document.removeEventListener("visibilitychange", onVisibilityChange)
       disable()
     },
   }
