@@ -9,12 +9,10 @@ import {
 } from "@/components/ui/sidebar"
 import type { SectionWithRecipes } from "@/server/library"
 
-/**
- * The layout every page except cook mode renders inside: the sidebar on the
- * page's color, beside the page on a white card. On phones the color carries
- * on behind the toolbar, which stays at the top, and the page's `hero`, its
- * title area.
- */
+const sidebarWidth: React.CSSProperties & { "--sidebar-width": string } = {
+  "--sidebar-width": "18rem",
+}
+
 export function AppShell({
   sections,
   activeRecipeId,
@@ -28,7 +26,6 @@ export function AppShell({
   activeRecipeId?: number
   collapsedSectionIds: number[]
   sidebarOpen: boolean
-  /** Buttons for the page, at the end of the toolbar. */
   actions?: React.ReactNode
   hero?: React.ReactNode
   children?: React.ReactNode
@@ -37,7 +34,7 @@ export function AppShell({
     <SidebarProvider
       defaultOpen={sidebarOpen}
       className="surface-canvas bg-fixed"
-      style={{ "--sidebar-width": "18rem" } as React.CSSProperties}
+      style={sidebarWidth}
     >
       <SidebarSwipe />
       <AppSidebar
@@ -46,9 +43,6 @@ export function AppShell({
         collapsedSectionIds={collapsedSectionIds}
       />
       <SidebarInset className="min-w-0">
-        {/* On phones the toolbar stays pinned on the hue's solid color. iOS
-            paints the status bar from a bar pinned at the top, and blurs the
-            top of the page when there is none. */}
         <header
           className={cn(
             "flex h-14 shrink-0 items-center gap-2 px-3 max-md:sticky max-md:top-0 max-md:z-10 max-md:bg-canvas md:h-16 md:px-4",

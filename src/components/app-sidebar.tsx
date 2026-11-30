@@ -31,12 +31,6 @@ import { nextHue } from "@/lib/hues"
 import { filterSections } from "@/lib/search"
 import type { SectionWithRecipes } from "@/server/library"
 
-/**
- * Focuses the phone sidebar's panel when it opens. Left alone, Base UI focuses
- * the first link, the logo, and shows its focus ring; it focuses the panel
- * instead only for a touch on its own trigger, and the sidebar opens from our
- * toggle or a swipe. Runs as the header mounts, ahead of Base UI.
- */
 function focusMobilePanel(header: HTMLDivElement | null) {
   header
     ?.closest<HTMLElement>('[data-slot="sidebar"][data-mobile="true"]')
@@ -123,7 +117,6 @@ export function AppSidebar({
                       />
                       <span className="truncate">{section.name}</span>
                     </SidebarMenuButton>
-                    {/* Makes way for the actions button, which shows on hover. */}
                     <SidebarMenuBadge className="opacity-60 max-md:hidden md:group-focus-within/menu-item:opacity-0 md:group-hover/menu-item:opacity-0 md:group-has-[[data-sidebar=menu-action][aria-expanded=true]]/menu-item:opacity-0">
                       {recipeCounts.get(section.id)}
                     </SidebarMenuBadge>

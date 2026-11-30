@@ -6,10 +6,6 @@ import { buttonVariants } from "@/components/ui/button"
 import { Progress, ProgressLabel } from "@/components/ui/progress"
 import { savedStep } from "@/lib/cook-progress"
 
-/**
- * Where this device left off cooking a recipe, with a button to carry on, or
- * to start when it hasn't been cooked here yet.
- */
 export function CookProgress({
   recipeId,
   stepCount,
@@ -17,8 +13,6 @@ export function CookProgress({
   recipeId: number
   stepCount: number
 }) {
-  // Storage is only readable in the browser, so the server renders the
-  // button to start and progress appears once hydrated.
   const step = useSyncExternalStore(
     noSubscription,
     () => savedStep(recipeId, stepCount),
@@ -48,5 +42,4 @@ export function CookProgress({
   )
 }
 
-// Progress only changes in cook mode, on another page.
 const noSubscription = () => () => {}

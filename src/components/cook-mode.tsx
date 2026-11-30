@@ -42,11 +42,6 @@ import type { Recipe } from "@/server/library"
 
 type CookRecipe = Pick<Recipe, "id" | "title" | "ingredients" | "steps">
 
-/**
- * Follows a recipe one step at a time, lyrics-style: every step stays on
- * screen and the current one is centered and emphasized. `current` runs from
- * 0 to `steps.length`, where `steps.length` means the recipe is finished.
- */
 export function CookMode({ recipe }: { recipe: CookRecipe }) {
   const { steps, ingredients } = recipe
   const [current, setCurrent] = useState(
@@ -73,7 +68,6 @@ export function CookMode({ recipe }: { recipe: CookRecipe }) {
     scrolledOnce.current = true
   }
 
-  // Only a step change moves the list, so scrolling away by hand sticks.
   useEffect(scrollToCurrent, [current])
 
   useEffect(
@@ -85,7 +79,8 @@ export function CookMode({ recipe }: { recipe: CookRecipe }) {
     const step = stepRefs.current[current]
     if (!step) return
     const observer = new IntersectionObserver(
-      ([entry]) => setCurrentInView(entry.isIntersecting),
+      (entries) =>
+        setCurrentInView(entries.some((entry) => entry.isIntersecting)),
       { root: scroller.current }
     )
     observer.observe(step)
@@ -95,7 +90,6 @@ export function CookMode({ recipe }: { recipe: CookRecipe }) {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.metaKey || event.ctrlKey || event.altKey) return
-      // Space on a focused control activates it instead of advancing.
       const onControl =
         event.target instanceof Element && event.target.closest("button, a")
       if (["ArrowDown", "ArrowRight", "PageDown"].includes(event.key)) {
@@ -116,9 +110,9 @@ export function CookMode({ recipe }: { recipe: CookRecipe }) {
   const recipeHref = `/recipes/${recipe.id}`
   const ingredientList = (
     <ul className="divide-y border-t">
-      {ingredients.map((ingredient, index) => (
-        <li key={index} className="py-3 font-medium">
-          {ingredient}
+      {numbered(ingredients).map(({ number, text }) => (
+        <li key={number} className="py-3 font-medium">
+          {text}
         </li>
       ))}
     </ul>
@@ -126,8 +120,6 @@ export function CookMode({ recipe }: { recipe: CookRecipe }) {
 
   return (
     <div className="flex h-svh flex-col surface-cook">
-      {/* Sticky and solid, so iOS paints the status bar to match instead of
-          blurring the top of the page. */}
       <header className="sticky top-0 z-10 flex items-center gap-3 bg-background px-4 pt-3 md:px-6 md:pt-5">
         <a
           href={recipeHref}
@@ -174,7 +166,6 @@ export function CookMode({ recipe }: { recipe: CookRecipe }) {
       />
       <div className="flex min-h-0 flex-1 gap-6 lg:px-6">
         <div className="relative flex min-h-0 flex-1 flex-col">
-          {/* Steps fade out toward the top and bottom edges. */}
           <main
             ref={scroller}
             className="min-h-0 flex-1 overflow-y-auto [mask-image:linear-gradient(transparent,black_12%,black_88%,transparent)]"
@@ -219,34 +210,38 @@ export function CookMode({ recipe }: { recipe: CookRecipe }) {
               </Empty>
             ) : (
               <ol className="mx-auto flex max-w-4xl flex-col gap-4 px-2 py-[40svh] md:gap-6 md:px-4">
-                {steps.map((step, index) => (
-                  <li key={index}>
-                    <Item
-                      render={
-                        <button
-                          type="button"
-                          ref={(element) => {
-                            stepRefs.current[index] = element
-                          }}
-                          aria-current={index === current ? "step" : undefined}
-                          onClick={() => go(index)}
-                        />
-                      }
-                      className={cn(
-                        "text-left type-display text-3xl leading-[1.12] transition-opacity hover:bg-transparent md:text-5xl",
-                        index !== current && "opacity-35 hover:opacity-60"
-                      )}
-                    >
-                      <ItemContent className="block whitespace-pre-line">
-                        {/* Steps read like verses: a small number, then the text. */}
-                        <span className="mr-2 align-super font-sans text-sm font-bold tracking-normal tabular-nums opacity-80 md:mr-3">
-                          {index + 1}
-                        </span>
-                        {step}
-                      </ItemContent>
-                    </Item>
-                  </li>
-                ))}
+                {numbered(steps).map(({ number, text: step }) => {
+                  const index = number - 1
+                  return (
+                    <li key={number}>
+                      <Item
+                        render={
+                          <button
+                            type="button"
+                            ref={(element) => {
+                              stepRefs.current[index] = element
+                            }}
+                            aria-current={
+                              index === current ? "step" : undefined
+                            }
+                            onClick={() => go(index)}
+                          />
+                        }
+                        className={cn(
+                          "text-left type-display text-3xl leading-[1.12] transition-opacity hover:bg-transparent md:text-5xl",
+                          index !== current && "opacity-35 hover:opacity-60"
+                        )}
+                      >
+                        <ItemContent className="block whitespace-pre-line">
+                          <span className="mr-2 align-super font-sans text-sm font-bold tracking-normal tabular-nums opacity-80 md:mr-3">
+                            {index + 1}
+                          </span>
+                          {step}
+                        </ItemContent>
+                      </Item>
+                    </li>
+                  )
+                })}
               </ol>
             )}
           </main>
@@ -281,7 +276,6 @@ export function CookMode({ recipe }: { recipe: CookRecipe }) {
               onClick={async () => {
                 const on = !keepAwake.on
                 const held = await keepAwake.set(on)
-                // Phones show only the icon, so say what happened.
                 if (!isMobile) return
                 const options = { id: "keep-awake" }
                 if (!on) toast("The screen can turn off again", options)
@@ -315,8 +309,6 @@ export function CookMode({ recipe }: { recipe: CookRecipe }) {
           )}
         </footer>
       )}
-      {/* Toasts sit just above the keep-awake button: the footer is 16px of
-          padding around 48px buttons. */}
       <Toaster
         theme="dark"
         position="bottom-left"
@@ -327,11 +319,6 @@ export function CookMode({ recipe }: { recipe: CookRecipe }) {
   )
 }
 
-/**
- * Keeps the screen on while cook mode is open, once turned on. Each visit
- * starts off: Safari only allows it from a tap. `on` is whether the screen is
- * actually being kept on.
- */
 function useKeepAwake() {
   const [on, setOn] = useState(false)
   const wakeLock = useRef<ScreenWakeLock>(null)
@@ -345,7 +332,6 @@ function useKeepAwake() {
     }
   }, [])
 
-  /** Resolves to whether the screen is now being kept on. */
   async function set(keepAwake: boolean): Promise<boolean> {
     if (keepAwake) return (await wakeLock.current?.enable()) ?? false
     wakeLock.current?.disable()
@@ -353,4 +339,8 @@ function useKeepAwake() {
   }
 
   return { supported: canKeepScreenAwake(), on, set }
+}
+
+function numbered(texts: string[]) {
+  return texts.map((text, position) => ({ number: position + 1, text }))
 }

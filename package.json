@@ -10,8 +10,6 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "start": "node ./dist/server/entry.mjs",
-    "astro": "astro",
     "lint": "tools/lint/node_modules/.bin/bun lint",
     "format": "bun fmt",
     "format:check": "bun fmt --check",

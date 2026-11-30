@@ -88,15 +88,13 @@ describe("parseRecipe", () => {
     expect(parseRecipe(html, url)?.title).toBe("Pancakes")
   })
 
-  it("reads JSON-LD wrapped in an HTML comment or CDATA section", () => {
-    const json = JSON.stringify({ "@type": "Recipe", name: "Waffles" })
-    for (const wrapped of [
-      `<!-- ${json} -->`,
-      `<!-- ${json} --!>`,
-      `//<![CDATA[\n${json}\n//]]>`,
-    ]) {
-      expect(parseRecipe(page(wrapped), url)?.title, wrapped).toBe("Waffles")
-    }
+  const waffles = JSON.stringify({ "@type": "Recipe", name: "Waffles" })
+  it.each([
+    `<!-- ${waffles} -->`,
+    `<!-- ${waffles} --!>`,
+    `//<![CDATA[\n${waffles}\n//]]>`,
+  ])("reads JSON-LD wrapped as %s", (wrapped) => {
+    expect(parseRecipe(page(wrapped), url)?.title).toBe("Waffles")
   })
 
   it("drops a tag cut off at the end, but keeps a plain <", () => {

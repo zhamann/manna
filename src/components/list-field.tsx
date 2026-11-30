@@ -30,12 +30,12 @@ export function toRows(texts: string[]): Row[] {
   return texts.map((text) => ({ key: nextKey++, text }))
 }
 
+function emptyRow(): Row {
+  return { key: nextKey++, text: "" }
+}
+
 type Control = HTMLInputElement | HTMLTextAreaElement
 
-/**
- * An editable list with one control per entry. Enter in a single-line entry
- * starts a new entry; pasting several lines splits them into entries.
- */
 export function ListField({
   legend,
   itemLabel,
@@ -46,7 +46,6 @@ export function ListField({
   error,
 }: {
   legend: string
-  /** Names one entry, e.g. "Step", for labels and the add button. */
   itemLabel: string
   rows: Row[]
   onRowsChange: (rows: Row[]) => void
@@ -58,19 +57,21 @@ export function ListField({
   const focusKey = useRef<number>(undefined)
   const Control = multiline ? Textarea : Input
 
-  function update(rows: Row[], focus?: number) {
+  function update(nextRows: Row[], focus?: number) {
     focusKey.current = focus
-    onRowsChange(rows)
+    onRowsChange(nextRows)
   }
 
   function insertAfter(index: number) {
-    const [row] = toRows([""])
+    const row = emptyRow()
     update(rows.toSpliced(index + 1, 0, row), row.key)
   }
 
   function move(index: number, offset: number) {
+    const moving = rows[index]
+    if (!moving) return
     const next = rows.toSpliced(index, 1)
-    update(next.toSpliced(index + offset, 0, rows[index]))
+    update(next.toSpliced(index + offset, 0, moving))
   }
 
   function paste(index: number, event: React.ClipboardEvent<Control>) {
@@ -86,8 +87,10 @@ export function ListField({
     if (texts.length === 0) return
 
     event.preventDefault()
-    const pastedRows = toRows(texts)
-    pastedRows[0].key = rows[index].key
+    const [first, ...rest] = toRows(texts)
+    const replaced = rows[index]
+    if (!first || !replaced) return
+    const pastedRows = [{ ...first, key: replaced.key }, ...rest]
     update(rows.toSpliced(index, 1, ...pastedRows), pastedRows.at(-1)?.key)
   }
 

@@ -79,7 +79,7 @@ To run a production build:
 
 ```bash
 bun run build
-bun run start
+node ./dist/server/entry.mjs
 ```
 
 ## Configuration

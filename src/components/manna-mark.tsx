@@ -1,7 +1,3 @@
-/**
- * Manna's logo: a footed bowl heaped with manna as more falls in. Drawn on
- * Tabler's 24px grid and 2px stroke so it sits alongside the icon set.
- */
 export function MannaMark(props: React.ComponentProps<"svg">) {
   return (
     <svg

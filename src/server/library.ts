@@ -1,6 +1,8 @@
 import { Buffer } from "node:buffer"
 import type { DatabaseSync } from "node:sqlite"
 
+import { z } from "astro/zod"
+
 import { APP_HUE, hueAt, isHue, nextHue, type Hue } from "@/lib/hues"
 
 import { transaction } from "./database"
@@ -12,10 +14,8 @@ export interface Section {
   color: Hue
 }
 
-/** A section's editable fields. */
 export type SectionInput = Pick<Section, "name" | "color">
 
-/** Colors read back from the database, in case one was set by hand. */
 const toHue = (color: unknown): Hue => (isHue(color) ? color : APP_HUE)
 
 export interface SectionWithRecipes extends Section {
@@ -57,49 +57,52 @@ export class LibraryError extends Error {
   }
 }
 
-// Extended SQLite result codes for the constraints the schema enforces.
 const SQLITE_CONSTRAINT_FOREIGNKEY = 787
 const SQLITE_CONSTRAINT_UNIQUE = 2067
-// What SQLite reports when `ON DELETE RESTRICT` blocks a delete.
 const SQLITE_CONSTRAINT_TRIGGER = 1811
 
 function translate(
   error: unknown,
   codes: Partial<Record<number, LibraryErrorCode>>
 ): never {
-  const code = codes[(error as { errcode?: number }).errcode ?? -1]
+  const errcode = z.object({ errcode: z.number() }).safeParse(error)
+    .data?.errcode
+  const code = codes[errcode ?? -1]
   throw code ? new LibraryError(code) : error
 }
 
-/**
- * Runs a change that can grow the library, undoing it if the library would no
- * longer fit in a backup that can be restored.
- */
 function growing<T>(db: DatabaseSync, change: () => T): T {
   return transaction(db, () => {
     const result = change()
-    // A restore sends the backup as compact JSON, so measure exactly that.
     const size = Buffer.byteLength(JSON.stringify(exportLibrary(db)))
     if (size > BACKUP_SIZE_LIMIT) throw new LibraryError("library-full")
     return result
   })
 }
 
-/** All sections with their recipes, both sorted by name. */
 export function listSections(db: DatabaseSync): SectionWithRecipes[] {
-  const sections = db
-    .prepare(
-      "SELECT id, name, color FROM sections ORDER BY name COLLATE NOCASE"
+  const sections = z
+    .array(sectionRow)
+    .parse(
+      db
+        .prepare(
+          "SELECT id, name, color FROM sections ORDER BY name COLLATE NOCASE"
+        )
+        .all()
     )
-    .all() as unknown as Section[]
-  const recipes = db
-    .prepare(
-      "SELECT id, section_id, title FROM recipes ORDER BY title COLLATE NOCASE"
+  const recipes = z
+    .array(recipeTitleRow)
+    .parse(
+      db
+        .prepare(
+          "SELECT id, section_id, title FROM recipes ORDER BY title COLLATE NOCASE"
+        )
+        .all()
     )
-    .all() as { id: number; section_id: number; title: string }[]
 
   return sections.map((section) => ({
-    ...section,
+    id: section.id,
+    name: section.name,
     color: toHue(section.color),
     recipes: recipes
       .filter((recipe) => recipe.section_id === section.id)
@@ -107,7 +110,6 @@ export function listSections(db: DatabaseSync): SectionWithRecipes[] {
   }))
 }
 
-/** Creates a section, in the least-used color unless one is given. */
 export function createSection(
   db: DatabaseSync,
   name: string,
@@ -143,7 +145,6 @@ export function updateSection(
   }
 }
 
-/** Deletes an empty section; sections that still hold recipes are kept. */
 export function deleteSection(db: DatabaseSync, id: number) {
   try {
     const { changes } = db.prepare("DELETE FROM sections WHERE id = ?").run(id)
@@ -153,19 +154,44 @@ export function deleteSection(db: DatabaseSync, id: number) {
   }
 }
 
-interface RecipeRow {
-  id: number
-  section_id: number
-  title: string
-  description: string
-  servings: string
-  prep_time: string
-  cook_time: string
-  source_url: string
-  ingredients: string
-  steps: string
-  notes: string
-}
+const recipeRow = z.object({
+  id: z.number(),
+  section_id: z.number(),
+  title: z.string(),
+  description: z.string(),
+  servings: z.string(),
+  prep_time: z.string(),
+  cook_time: z.string(),
+  source_url: z.string(),
+  ingredients: z.string(),
+  steps: z.string(),
+  notes: z.string(),
+})
+
+type RecipeRow = z.infer<typeof recipeRow>
+
+const sectionRow = z.object({
+  id: z.number(),
+  name: z.string(),
+  color: z.unknown(),
+})
+const recipeTitleRow = z.object({
+  id: z.number(),
+  section_id: z.number(),
+  title: z.string(),
+})
+const recipeWithSectionRow = recipeRow.extend({
+  section_name: z.string(),
+  section_color: z.unknown(),
+})
+const summaryRow = z.object({
+  id: z.number(),
+  title: z.string(),
+  sectionName: z.string(),
+  sectionColor: z.unknown(),
+  stepCount: z.number(),
+})
+const textList = z.array(z.string())
 
 function fromRow(row: RecipeRow): StoredRecipe {
   return {
@@ -177,8 +203,8 @@ function fromRow(row: RecipeRow): StoredRecipe {
     prepTime: row.prep_time,
     cookTime: row.cook_time,
     sourceUrl: row.source_url,
-    ingredients: JSON.parse(row.ingredients) as Recipe["ingredients"],
-    steps: JSON.parse(row.steps) as Recipe["steps"],
+    ingredients: textList.parse(JSON.parse(row.ingredients)),
+    steps: textList.parse(JSON.parse(row.steps)),
     notes: row.notes,
   }
 }
@@ -206,18 +232,16 @@ export function getRecipe(db: DatabaseSync, id: number): Recipe | undefined {
        FROM recipes JOIN sections ON sections.id = recipes.section_id
        WHERE recipes.id = ?`
     )
-    .get(id) as
-    (RecipeRow & { section_name: string; section_color: string }) | undefined
-  return (
-    row && {
-      ...fromRow(row),
-      sectionName: row.section_name,
-      sectionColor: toHue(row.section_color),
-    }
-  )
+    .get(id)
+  if (row === undefined) return undefined
+  const recipe = recipeWithSectionRow.parse(row)
+  return {
+    ...fromRow(recipe),
+    sectionName: recipe.section_name,
+    sectionColor: toHue(recipe.section_color),
+  }
 }
 
-/** Inserts a recipe with the given id, or the next free one when null. */
 function insertRecipe(
   db: DatabaseSync,
   recipe: RecipeInput,
@@ -271,7 +295,6 @@ export function deleteRecipe(db: DatabaseSync, id: number) {
   if (changes === 0) throw new LibraryError("recipe-not-found")
 }
 
-/** A recipe as listed on the home page. */
 export interface RecipeSummary {
   id: number
   title: string
@@ -285,18 +308,22 @@ const SUMMARY_COLUMNS = `recipes.id, recipes.title, sections.name AS sectionName
   FROM recipes JOIN sections ON sections.id = recipes.section_id`
 
 function toSummaries(rows: unknown[]): RecipeSummary[] {
-  return (rows as RecipeSummary[]).map((row) => ({
-    ...row,
-    sectionColor: toHue(row.sectionColor),
-  }))
+  return z
+    .array(summaryRow)
+    .parse(rows)
+    .map((row) => ({
+      id: row.id,
+      title: row.title,
+      sectionName: row.sectionName,
+      sectionColor: toHue(row.sectionColor),
+      stepCount: row.stepCount,
+    }))
 }
 
-/** Notes that a recipe was opened, for the recently viewed list. */
 export function recordView(db: DatabaseSync, id: number, at = Date.now()) {
   db.prepare("UPDATE recipes SET viewed_at = ? WHERE id = ?").run(at, id)
 }
 
-/** Recipes opened most recently first; ones never opened are left out. */
 export function listRecentlyViewed(
   db: DatabaseSync,
   limit: number
@@ -312,7 +339,6 @@ export function listRecentlyViewed(
   return toSummaries(rows)
 }
 
-/** The newest recipes first: each new recipe gets the highest id. */
 export function listRecentlyAdded(
   db: DatabaseSync,
   limit: number
@@ -326,7 +352,6 @@ export function listRecentlyAdded(
 export const BACKUP_FORMAT = "manna-backup"
 export const BACKUP_VERSION = 1
 
-/** The whole library as a portable file, ids included. */
 export interface Backup {
   format: typeof BACKUP_FORMAT
   version: typeof BACKUP_VERSION
@@ -334,34 +359,30 @@ export interface Backup {
   recipes: StoredRecipe[]
 }
 
-/** A backup to restore. Ones made before sections had colors lack them. */
 export type RestorableBackup = Omit<Backup, "sections"> & {
   sections: (Omit<Section, "color"> & { color?: Hue })[]
 }
 
 export function exportLibrary(db: DatabaseSync): Backup {
-  const sections = db
-    .prepare("SELECT id, name, color FROM sections ORDER BY id")
-    .all() as unknown as Section[]
-  const recipes = db
-    .prepare("SELECT * FROM recipes ORDER BY id")
-    .all() as unknown as RecipeRow[]
+  const sections = z
+    .array(sectionRow)
+    .parse(db.prepare("SELECT id, name, color FROM sections ORDER BY id").all())
+  const recipes = z
+    .array(recipeRow)
+    .parse(db.prepare("SELECT * FROM recipes ORDER BY id").all())
 
   return {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
     sections: sections.map((section) => ({
-      ...section,
+      id: section.id,
+      name: section.name,
       color: toHue(section.color),
     })),
     recipes: recipes.map(fromRow),
   }
 }
 
-/**
- * Replaces the whole library with a backup, keeping its ids so existing
- * links keep working. Nothing changes if any part of the backup is rejected.
- */
 export function restoreLibrary(db: DatabaseSync, backup: RestorableBackup) {
   try {
     transaction(db, () => {

@@ -1,9 +1,5 @@
-// Each device remembers the step cook mode was on, per recipe, until the
-// recipe is finished. Storage can be unavailable (private browsing), so
-// failures just mean starting from the first step.
 const storageKey = (recipeId: number) => `cook-step:${recipeId}`
 
-/** The step to pick up from, or undefined when there's nothing to resume. */
 export function savedStep(
   recipeId: number,
   stepCount: number
@@ -20,12 +16,17 @@ export function savedStep(
   }
 }
 
-/** Remembers `step`, or forgets the recipe's progress when undefined. */
 export function saveStep(recipeId: number, step: number | undefined) {
-  try {
+  forgetIfStorageIsUnavailable(() => {
     if (step === undefined) localStorage.removeItem(storageKey(recipeId))
     else localStorage.setItem(storageKey(recipeId), String(step))
+  })
+}
+
+function forgetIfStorageIsUnavailable(remember: () => void) {
+  try {
+    remember()
   } catch {
-    // Not remembering the step is harmless.
+    return
   }
 }

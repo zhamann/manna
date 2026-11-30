@@ -2,8 +2,9 @@ import { mkdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
 
-// Each file is applied once, in filename order; the count applied is stored in
-// SQLite's `user_version`. Never edit a migration after it has shipped.
+import { z } from "astro/zod"
+
+// WARNING: never edit a migration after it ships; add a new file instead.
 const migrations = Object.entries(
   import.meta.glob<string>("./migrations/*.sql", {
     query: "?raw",
@@ -11,7 +12,7 @@ const migrations = Object.entries(
     eager: true,
   })
 )
-  .sort(([a], [b]) => a.localeCompare(b))
+  .toSorted(([a], [b]) => a.localeCompare(b))
   .map(([, sql]) => sql)
 
 export function openDatabase(path: string): DatabaseSync {
@@ -25,9 +26,9 @@ export function openDatabase(path: string): DatabaseSync {
 }
 
 function migrate(db: DatabaseSync) {
-  const { user_version: applied } = db.prepare("PRAGMA user_version").get() as {
-    user_version: number
-  }
+  const { user_version: applied } = z
+    .object({ user_version: z.number() })
+    .parse(db.prepare("PRAGMA user_version").get())
 
   for (const [index, sql] of migrations.entries()) {
     if (index < applied) continue
@@ -52,7 +53,6 @@ export function transaction<T>(db: DatabaseSync, run: () => T): T {
 
 let shared: DatabaseSync | undefined
 
-/** The app's database, stored in `DATA_DIR` (default `./data`). */
 export function getDatabase(): DatabaseSync {
   shared ??= openDatabase(join(process.env.DATA_DIR ?? "data", "manna.db"))
   return shared

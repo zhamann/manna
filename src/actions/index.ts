@@ -50,7 +50,6 @@ const libraryErrors: Record<
   },
 }
 
-/** Runs a library call, reporting its domain errors as action errors. */
 function library<T>(run: (db: ReturnType<typeof getDatabase>) => T): T {
   try {
     return run(getDatabase())
@@ -95,20 +94,20 @@ const importErrors: Record<
   },
 }
 
-const id = z.number().int().positive()
+const idField = z.number().int().positive()
 const sectionName = z
   .string()
   .trim()
   .min(1, "Enter a name.")
   .max(100, "Keep it under 100 characters.")
-const color = z.enum(HUES, "Pick a color.")
+const colorField = z.enum(HUES, "Pick a color.")
 
 const text = (max: number) =>
   z
     .string()
     .trim()
     .max(max, `Keep it under ${max.toLocaleString("en-US")} characters.`)
-const lines = z
+const linesField = z
   .array(text(RECIPE_LIMITS.line))
   .max(
     RECIPE_LIMITS.lines,
@@ -122,23 +121,18 @@ const webAddress = z.url({
 })
 
 const recipe = z.object({
-  sectionId: id,
+  sectionId: idField,
   title: text(RECIPE_LIMITS.title).min(1, "Enter a title."),
   description: text(RECIPE_LIMITS.description),
   servings: text(RECIPE_LIMITS.detail),
   prepTime: text(RECIPE_LIMITS.detail),
   cookTime: text(RECIPE_LIMITS.detail),
   sourceUrl: z.union([z.literal(""), webAddress]),
-  ingredients: lines,
-  steps: lines,
+  ingredients: linesField,
+  steps: linesField,
   notes: text(RECIPE_LIMITS.notes),
 })
 
-/**
- * A web address typed or pasted without its scheme, like `example.com/soup`,
- * gets `https://`. Checking for `://` keeps `example.com:8080` from reading
- * as a scheme.
- */
 const pastedAddress = z.preprocess(
   (value) =>
     typeof value === "string" && !value.includes("://")
@@ -157,9 +151,13 @@ const backup = z
       "This backup is from a newer version of the app."
     ),
     sections: z.array(
-      z.object({ id, name: sectionName, color: color.optional() })
+      z.object({
+        id: idField,
+        name: sectionName,
+        color: colorField.optional(),
+      })
     ),
-    recipes: z.array(recipe.extend({ id })),
+    recipes: z.array(recipe.extend({ id: idField })),
   })
   .refine(
     ({ sections, recipes }) =>
@@ -183,17 +181,17 @@ export const server = {
     },
   }),
   createSection: defineAction({
-    input: z.object({ name: sectionName, color }),
+    input: z.object({ name: sectionName, color: colorField }),
     handler: ({ name, color }) =>
       library((db) => createSection(db, name, color)),
   }),
   updateSection: defineAction({
-    input: z.object({ id, name: sectionName, color }),
+    input: z.object({ id: idField, name: sectionName, color: colorField }),
     handler: ({ id, ...section }) =>
       library((db) => updateSection(db, id, section)),
   }),
   deleteSection: defineAction({
-    input: z.object({ id }),
+    input: z.object({ id: idField }),
     handler: ({ id }) => library((db) => deleteSection(db, id)),
   }),
   createRecipe: defineAction({
@@ -201,11 +199,11 @@ export const server = {
     handler: (input) => ({ id: library((db) => createRecipe(db, input)) }),
   }),
   updateRecipe: defineAction({
-    input: recipe.extend({ id }),
+    input: recipe.extend({ id: idField }),
     handler: ({ id, ...input }) => library((db) => updateRecipe(db, id, input)),
   }),
   deleteRecipe: defineAction({
-    input: z.object({ id }),
+    input: z.object({ id: idField }),
     handler: ({ id }) => library((db) => deleteRecipe(db, id)),
   }),
   restoreBackup: defineAction({

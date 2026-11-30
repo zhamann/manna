@@ -28,9 +28,9 @@ export function DeleteRecipeDialog({
 
   function remove() {
     startTransition(async () => {
-      const { error } = await actions.deleteRecipe({ id })
-      if (!error) return window.location.assign("/")
-      setError(error.message)
+      const result = await actions.deleteRecipe({ id })
+      if (!result.error) return window.location.assign("/")
+      setError(result.error.message)
     })
   }
 

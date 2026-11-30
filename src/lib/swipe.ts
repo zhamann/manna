@@ -3,18 +3,10 @@ export interface Point {
   y: number
 }
 
-/** How far a finger moves before a touch counts as a scroll or a swipe. */
 export const SWIPE_SLOP = 10
 
-/** How far a finger must travel sideways for a swipe to count. */
 export const SWIPE_DISTANCE = 48
 
-/**
- * Reads a touch that started at `start` and is now at `current`: a sideways
- * `"left"` or `"right"` swipe once it has travelled far enough, `"scroll"` once
- * it has moved as much up or down as sideways, and `undefined` while it could
- * still become either.
- */
 export function readSwipe(
   start: Point,
   current: Point

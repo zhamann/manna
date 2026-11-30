@@ -1,6 +1,6 @@
 import { IconWorldDownload } from "@tabler/icons-react"
 import { actions, isInputError } from "astro:actions"
-import { useId, useState, useTransition } from "react"
+import { useId, useRef, useState, useTransition } from "react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -17,8 +17,8 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import type { ImportedRecipe } from "@/server/import"
+import { textField } from "@/lib/form"
 
-/** Reads a recipe from a web page and hands it to `onImport`. */
 export function ImportRecipeDialog({
   onImport,
 }: {
@@ -26,40 +26,42 @@ export function ImportRecipeDialog({
 }) {
   const inputId = useId()
   const [open, setOpen] = useState(false)
+  const urlInput = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string>()
   const [pending, startTransition] = useTransition()
 
   function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    // React bubbles events through portals, so without this the recipe form
-    // this dialog sits in would submit too.
+    // WARNING: React bubbles events through portals; without this the outer form submits.
     event.stopPropagation()
-    const url = new FormData(event.currentTarget).get("url") as string
+    const url = textField(new FormData(event.currentTarget), "url")
 
     startTransition(async () => {
-      const { data, error } = await actions.importRecipe({ url })
-      if (data) {
+      const result = await actions.importRecipe({ url })
+      if (result.data) {
         setOpen(false)
-        return onImport(data)
+        return onImport(result.data)
       }
-      setError(isInputError(error) ? error.fields.url?.[0] : error.message)
+      const failure = result.error
+      setError(
+        isInputError(failure) ? failure.fields.url?.[0] : failure.message
+      )
     })
   }
 
   return (
     <Dialog
       open={open}
-      onOpenChange={(open) => {
-        if (!open) setError(undefined)
-        setOpen(open)
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) setError(undefined)
+        setOpen(nextOpen)
       }}
     >
       <DialogTrigger render={<Button variant="outline" />}>
         <IconWorldDownload />
         Import from a link
       </DialogTrigger>
-      <DialogContent>
-        {/* noValidate: the action accepts addresses pasted without https:// */}
+      <DialogContent initialFocus={urlInput}>
         <form onSubmit={submit} className="grid gap-6" noValidate>
           <DialogHeader>
             <DialogTitle>Import from a link</DialogTitle>
@@ -80,7 +82,7 @@ export function ImportRecipeDialog({
               aria-invalid={error ? true : undefined}
               onChange={() => setError(undefined)}
               required
-              autoFocus
+              ref={urlInput}
             />
             <FieldError>{error}</FieldError>
           </Field>

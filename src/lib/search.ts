@@ -1,9 +1,5 @@
 import type { SectionWithRecipes } from "@/server/library"
 
-/**
- * Narrows the sidebar to a search query. A section whose name matches keeps
- * all of its recipes; otherwise it keeps only the recipes whose titles match.
- */
 export function filterSections(
   sections: SectionWithRecipes[],
   query: string

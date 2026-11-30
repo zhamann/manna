@@ -7,33 +7,32 @@ import { importRecipe } from "."
 import { fetchPage, isPublicAddress, PAGE_SIZE_LIMIT } from "./fetch-page"
 
 describe("isPublicAddress", () => {
-  it("allows public addresses", () => {
-    for (const address of ["93.184.215.14", "8.8.8.8", "2606:4700::1111"]) {
-      expect(isPublicAddress(address), address).toBe(true)
+  it.each(["93.184.215.14", "8.8.8.8", "2606:4700::1111"])(
+    "allows the public address %s",
+    (address) => {
+      expect(isPublicAddress(address)).toBe(true)
     }
-  })
+  )
 
-  it("refuses loopback, private, link-local, and reserved addresses", () => {
-    for (const address of [
-      "127.0.0.1",
-      "10.1.2.3",
-      "172.16.0.1",
-      "192.168.1.10",
-      "169.254.169.254",
-      "100.64.0.1",
-      "0.0.0.0",
-      "224.0.0.1",
-      "::1",
-      "::",
-      "fd00::1",
-      "fe80::1",
-      "::ffff:127.0.0.1",
-      "::ffff:a9fe:a9fe",
-      "2002:c0a8:0101::1",
-      "localhost",
-    ]) {
-      expect(isPublicAddress(address), address).toBe(false)
-    }
+  it.each([
+    "127.0.0.1",
+    "10.1.2.3",
+    "172.16.0.1",
+    "192.168.1.10",
+    "169.254.169.254",
+    "100.64.0.1",
+    "0.0.0.0",
+    "224.0.0.1",
+    "::1",
+    "::",
+    "fd00::1",
+    "fe80::1",
+    "::ffff:127.0.0.1",
+    "::ffff:a9fe:a9fe",
+    "2002:c0a8:0101::1",
+    "localhost",
+  ])("refuses the non-public address %s", (address) => {
+    expect(isPublicAddress(address)).toBe(false)
   })
 })
 
@@ -129,11 +128,12 @@ describe("fetchPage", () => {
   })
 
   it("gives up on redirect loops, errors, and timeouts", async () => {
-    for (const path of ["/loop", "/missing"]) {
-      await expect(
-        fetchPage(`${base}${path}`, allowLocal)
-      ).rejects.toMatchObject({ code: "unreachable" })
-    }
+    await expect(fetchPage(`${base}/loop`, allowLocal)).rejects.toMatchObject({
+      code: "unreachable",
+    })
+    await expect(
+      fetchPage(`${base}/missing`, allowLocal)
+    ).rejects.toMatchObject({ code: "unreachable" })
     await expect(
       fetchPage(`${base}/slow`, { ...allowLocal, timeoutMs: 100 })
     ).rejects.toMatchObject({ code: "unreachable" })

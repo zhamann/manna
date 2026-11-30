@@ -1,8 +1,3 @@
-/**
- * The colors a section can take. Each one names a palette in
- * `src/styles/global.css`, applied with `data-hue` on any element. Listed so
- * that neighbors in the rotation look nothing alike.
- */
 export const HUES = [
   "orange",
   "blue",
@@ -16,7 +11,6 @@ export const HUES = [
 
 export type Hue = (typeof HUES)[number]
 
-/** Manna's own color, used wherever no section applies. */
 export const APP_HUE: Hue = "orange"
 
 export const HUE_LABELS: Record<Hue, string> = {
@@ -31,18 +25,13 @@ export const HUE_LABELS: Record<Hue, string> = {
 }
 
 export function isHue(value: unknown): value is Hue {
-  return HUES.includes(value as Hue)
+  return HUES.some((hue) => hue === value)
 }
 
-/** The hue `index` places along, wrapping around the rotation. */
 export function hueAt(index: number): Hue {
-  return HUES[index % HUES.length]
+  return HUES[index % HUES.length] ?? APP_HUE
 }
 
-/**
- * A color for a new section: the one the fewest sections use, earliest in the
- * rotation on a tie, so a library fills the whole palette before repeating.
- */
 export function nextHue(used: Iterable<Hue>): Hue {
   const counts = new Map<Hue, number>(HUES.map((hue) => [hue, 0]))
   for (const hue of used) counts.set(hue, (counts.get(hue) ?? 0) + 1)

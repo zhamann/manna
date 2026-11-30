@@ -18,7 +18,6 @@ import type { Backup } from "@/server/library"
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`
 
-/** Picks a backup file and, once confirmed, replaces the library with it. */
 export function RestoreBackup({
   sectionCount,
   recipeCount,
@@ -34,23 +33,28 @@ export function RestoreBackup({
   async function pick(file: File | undefined) {
     setError(undefined)
     if (!file) return
+    let parsed: unknown
     try {
-      setBackup(JSON.parse(await file.text()) as Backup)
+      parsed = JSON.parse(await file.text())
     } catch {
       setError("That file isn't valid JSON.")
+      return
     }
+    if (hasSectionsAndRecipes(parsed)) setBackup(parsed)
+    else setError("This file isn't a Manna backup.")
   }
 
   function restore() {
     if (!backup) return
     startTransition(async () => {
-      const { error } = await actions.restoreBackup(backup)
-      if (!error) return window.location.assign("/")
+      const result = await actions.restoreBackup(backup)
+      if (!result.error) return window.location.assign("/")
+      const failure = result.error
       setBackup(undefined)
-      if (isInputError(error)) setError(error.issues[0]?.message)
-      else if (error.code === "CONTENT_TOO_LARGE")
+      if (isInputError(failure)) setError(failure.issues[0]?.message)
+      else if (failure.code === "CONTENT_TOO_LARGE")
         setError("That backup is too big to restore.")
-      else setError(error.message)
+      else setError(failure.message)
     })
   }
 
@@ -103,5 +107,16 @@ export function RestoreBackup({
         </AlertDialogContent>
       </AlertDialog>
     </>
+  )
+}
+
+function hasSectionsAndRecipes(value: unknown): value is Backup {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "sections" in value &&
+    Array.isArray(value.sections) &&
+    "recipes" in value &&
+    Array.isArray(value.recipes)
   )
 }
