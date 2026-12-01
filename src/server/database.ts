@@ -3,6 +3,7 @@ import { dirname, join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
 
 import { z } from "astro/zod"
+import { DATA_DIR } from "astro:env/server"
 
 // WARNING: never edit a migration after it ships; add a new file instead.
 const migrations = Object.entries(
@@ -54,6 +55,6 @@ export function transaction<T>(db: DatabaseSync, run: () => T): T {
 let shared: DatabaseSync | undefined
 
 export function getDatabase(): DatabaseSync {
-  shared ??= openDatabase(join(process.env.DATA_DIR ?? "data", "manna.db"))
+  shared ??= openDatabase(join(DATA_DIR, "manna.db"))
   return shared
 }
