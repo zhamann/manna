@@ -4,22 +4,50 @@ export interface ScreenWakeLock {
   stop(): void
 }
 
+export interface HeldWakeLock {
+  release(): Promise<void>
+  addEventListener(type: "release", listener: () => void): void
+}
+
+export interface WakeLockApi {
+  request(type: "screen"): Promise<HeldWakeLock>
+}
+
+export interface Page {
+  readonly visibilityState: DocumentVisibilityState
+  addEventListener(type: "visibilitychange", listener: () => void): void
+  removeEventListener(type: "visibilitychange", listener: () => void): void
+}
+
+export interface Browser {
+  wakeLock: WakeLockApi | undefined
+  page: Page
+}
+
 export function canKeepScreenAwake() {
   return "wakeLock" in navigator
 }
 
+function currentBrowser(): Browser {
+  return {
+    wakeLock: canKeepScreenAwake() ? navigator.wakeLock : undefined,
+    page: document,
+  }
+}
+
 export function screenWakeLock(
-  onChange: (held: boolean) => void
+  onChange: (held: boolean) => void,
+  { wakeLock, page }: Browser = currentBrowser()
 ): ScreenWakeLock {
-  let lock: WakeLockSentinel | undefined
+  let lock: HeldWakeLock | undefined
   let enabled = false
 
   async function request(): Promise<boolean> {
     if (lock) return true
-    if (!enabled || !canKeepScreenAwake()) return false
-    if (document.visibilityState !== "visible") return false
+    if (!enabled || !wakeLock) return false
+    if (page.visibilityState !== "visible") return false
     try {
-      const sentinel = await navigator.wakeLock.request("screen")
+      const sentinel = await wakeLock.request("screen")
       if (!enabled || lock) {
         await sentinel.release()
         return Boolean(lock)
@@ -46,7 +74,7 @@ export function screenWakeLock(
   }
 
   const onVisibilityChange = () => void request()
-  document.addEventListener("visibilitychange", onVisibilityChange)
+  page.addEventListener("visibilitychange", onVisibilityChange)
 
   return {
     enable() {
@@ -55,7 +83,7 @@ export function screenWakeLock(
     },
     disable,
     stop() {
-      document.removeEventListener("visibilitychange", onVisibilityChange)
+      page.removeEventListener("visibilitychange", onVisibilityChange)
       disable()
     },
   }

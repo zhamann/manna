@@ -1,4 +1,5 @@
 import { z } from "astro/zod"
+import { FIRECRAWL_API_KEY, FIRECRAWL_API_URL } from "astro:env/server"
 
 import { ImportError } from "./errors"
 import { PAGE_SIZE_LIMIT } from "./fetch-page"
@@ -21,8 +22,13 @@ const scrapeResponse = z.object({
     .optional(),
 })
 
+interface FirecrawlEnv {
+  FIRECRAWL_API_URL?: string | undefined
+  FIRECRAWL_API_KEY?: string | undefined
+}
+
 export function firecrawlFromEnv(
-  env: Record<string, string | undefined> = process.env
+  env: FirecrawlEnv = { FIRECRAWL_API_URL, FIRECRAWL_API_KEY }
 ): FirecrawlConfig | undefined {
   const apiUrl = env.FIRECRAWL_API_URL?.trim()
   if (!apiUrl) return undefined

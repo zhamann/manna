@@ -20,11 +20,12 @@ Manna is a simple, fast, self-hosted recipe app. Recipes live in sections shown 
 - No comments, apart from a single-line `// WARNING:` for a hazard someone will step on again. Make the code explain itself with names, types and small functions. Reasons go in the pull request.
 - Keep `.astro` frontmatter to imports, props and calls into `.ts` modules. `bun lint` can't read `.astro` files, so logic there goes unchecked.
 - Read database rows through their zod schemas in `src/server/library.ts`, never with a cast.
+- Read settings from `astro:env/server`, declared in the `env.schema` of `astro.config.ts`. Nothing else reads `process.env`.
 
 ## Tests
 
 - Tests run with Vitest, because the server code needs Vite (`node:sqlite`, `import.meta.glob`). Use the real implementation: a real database, and local HTTP servers for the import tests. Use spies only to observe.
-- Code that needs a browser API, like the screen wake lock, isn't tested against a fake of it.
+- Code that needs a browser API takes the part it uses as a parameter, so its test passes a small hand-written object in its place, as `src/lib/wake-lock.test.ts` does. No mocking libraries, and never write `process.env` in a test.
 - Put tests beside their subject as `name.test.ts`; use `it.each` for tables of cases.
 
 ## UI conventions
