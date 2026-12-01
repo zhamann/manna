@@ -5,18 +5,19 @@ Manna is a simple, fast, self-hosted recipe app. Recipes live in sections shown 
 ## Stack
 
 - Astro 7 with server rendering (`@astrojs/node`, standalone) and React 19 islands for interactive UI.
-- shadcn/ui, `base-luma` style (Base UI primitives), Tabler icons, Tailwind CSS 4.
-- Node 26 (see `.node-version`) runs the app and its tools; Bun (see `packageManager` in `package.json`) installs packages and runs scripts.
+- shadcn/ui on Base UI (`base-luma` style), Tabler icons, Tailwind CSS 4.
+- Bun installs packages and runs scripts; Node runs the server.
 
 ## Commands
 
-- `bun run dev`: start the dev server.
-- `bun run build` / `bun run preview`: build and run the production server.
-- `bun run verify`: every check CI runs (types, lint, format, tests). `bun install` turns on Git hooks that format and lint staged files on commit and run `verify` on push. `bun fmt` formats everything with the options in `.prettierrc`, running Prettier itself only for `.astro` files. The linter is Bun's, from the canary pinned in `tools/lint`, because stable Bun doesn't ship it yet. Keep the `run` in the others: `bun test` and `bun build` are Bun's own commands, not these scripts.
+- Scripts are the standard set: `dev`, `build`, `preview`, `verify`, `lint`, `format`, `typecheck`, `test`. Always use `bun run <script>`: bare `bun test` and `bun build` are Bun's own tools.
+- After a change, run `bun run verify` whole and read all of its output: not its parts, and not piped through `grep` or `tail`. It runs every check CI runs. `bun fmt` fixes formatting. Commits lint staged files; pushes run `verify` again.
+- `bun run lint` (Bun's canary in `tools/lint`, rules in `bunfig.toml`) is the only linter. Don't add another. Its type-aware rules need the types `bunx astro sync` generates.
+- `bun fmt` hands `.astro` files to Prettier, so Prettier and its Astro and Tailwind plugins stay installed.
 
 ## Code
 
-- `bun run lint` runs `bun lint` from the canary in `tools/lint` with the rules in `bunfig.toml`. It's the only linter: don't add oxlint, ESLint or a lint plugin package. Follow what its rules say; don't silence one. If one is wrong for this app, say so in the pull request.
+- Follow what the lint rules say. Don't silence a rule. If one is wrong for this app, say so in the pull request.
 - No comments, apart from a single-line `// WARNING:` for a hazard someone will step on again. Make the code explain itself with names, types and small functions. Reasons go in the pull request.
 - Keep `.astro` frontmatter to imports, props and calls into `.ts` modules. `bun lint` can't read `.astro` files, so logic there goes unchecked.
 - Read database rows through their zod schemas in `src/server/library.ts`, never with a cast.
@@ -33,7 +34,6 @@ Manna is a simple, fast, self-hosted recipe app. Recipes live in sections shown 
 - Build UI from shadcn components. Add them with `bunx shadcn@latest add <name>`.
 - Never edit files in `src/components/ui/` or `src/hooks/use-mobile.ts`; they must stay updatable through the CLI, so lint and `bun fmt` skip them.
 - App components compose shadcn components. Their own classes are limited to layout, spacing, and text size; no hand-built controls, menus, dialogs, or one-off colors.
-- To style a link as a button, use `cn(buttonVariants({ ... }))`. `buttonVariants` alone doesn't resolve conflicting classes, so variants like `outline` lose their border.
 - Theme changes belong in `src/styles/global.css` as tokens.
 - Every section has a hue (`src/lib/hues.ts`), and orange is Manna's own, used where no section applies. Set `data-hue` on an element and the theme tokens inside it (`primary`, `secondary`, `sidebar`, `swatch`, …) take that hue; pages pass theirs to the layout. Buttons are the hue's deep shade, pale fills (chips, panels, tiles) are `secondary`, and small marks (dots) are `swatch`. Use theme tokens, never raw colors.
 - Everything is set in Instrument Sans. Big display text (page and recipe titles, the wordmark, cook-mode steps) adds the `type-display` utility for its weight, width, and tight tracking.
@@ -47,7 +47,7 @@ Manna is a simple, fast, self-hosted recipe app. Recipes live in sections shown 
 - SQLite through Node's built-in `node:sqlite`, stored at `$DATA_DIR/manna.db` (default `./data`).
 - `src/server/library.ts` owns all reads and writes; the schema enforces the rules (unique section names, only empty sections can be deleted) and the library translates violations into `LibraryError` codes.
 - Schema changes are new numbered files in `src/server/migrations/`, applied in order at startup. Never edit a shipped migration.
-- Tests use Vitest against an in-memory database (`openDatabase(":memory:")`). Don't add Playwright as a dependency.
+- Tests use Vitest against an in-memory database (`openDatabase(":memory:")`).
 
 ## Git and pull requests
 
@@ -55,4 +55,4 @@ Manna is a simple, fast, self-hosted recipe app. Recipes live in sections shown 
 - Branch names: `<type>/<short-description>`, e.g. `feat/cook-mode`.
 - PR titles and commit messages follow Conventional Commits (`feat:`, `fix:`, `chore:`, `build:`, `docs:`, `test:`, `refactor:`).
 - PRs are squash-merged once CI passes.
-- Each PR carries its own tests and README updates.
+- Each PR carries its own tests, and updates README when it changes what README documents.
