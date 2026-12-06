@@ -32,7 +32,13 @@ try {
 
 const pullRequestBase = "HEAD^"
 const base = process.env.CI ? pullRequestBase : "origin/main"
-if (spawnSync("git", ["rev-parse", "--verify", base]).status !== 0)
+const isFirstCommit = !/^parent /m.test(
+  spawnSync("git", ["cat-file", "commit", "HEAD"], { encoding: "utf8" }).stdout
+)
+if (
+  !isFirstCommit &&
+  spawnSync("git", ["rev-parse", "--verify", base]).status !== 0
+)
   problems.push(`Can't compare bun.lock with ${base}: no such commit here.`)
 const before = spawnSync("git", ["show", `${base}:bun.lock`], {
   encoding: "utf8",
