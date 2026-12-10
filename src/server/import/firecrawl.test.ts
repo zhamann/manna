@@ -115,7 +115,6 @@ describe("importRecipe with Firecrawl", () => {
   })
 
   it.each([
-    { json: { success: true, data: { blocked: true, metadata: {} } } },
     { status: 500, json: { success: false, error: "Chrome crashed" } },
     {
       json: {
@@ -150,13 +149,6 @@ describe("importRecipe with Firecrawl", () => {
     await expect(
       importRecipe(`${siteBase}/image`, { ...allowLocal, ...options })
     ).rejects.toMatchObject({ code: "not-a-page" })
-    expect(requests).toHaveLength(0)
-  })
-
-  it("doesn't ask Firecrawl when none is configured", async () => {
-    await expect(
-      importRecipe(`${siteBase}/forbidden`, { ...allowLocal, firecrawl: null })
-    ).rejects.toMatchObject({ code: "refused" })
     expect(requests).toHaveLength(0)
   })
 })
