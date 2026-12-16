@@ -1,6 +1,6 @@
 # Manna
 
-Manna is a simple, fast, self-hosted recipe app. Organize recipes into sections, then follow them step by step in cook mode on your phone, tablet, or desktop.
+Manna is a simple, fast, self-hosted recipe app. Save recipes from a link, organize them into sections, then follow them step by step in cook mode on your phone, tablet, or desktop. It's open source and runs as one Docker container with a SQLite database, so there's no separate database to set up and no account to create.
 
 ![Manna, a simple, fast, self-hosted recipe app: a banana bread recipe on a MacBook Air beside the sidebar of sections, and the same recipe in cook mode on an iPhone](docs/screenshots/manna.png)
 
@@ -63,6 +63,12 @@ docker compose up -d
 ```
 
 The new container uses the same volume and applies any database migrations when it starts. Export a backup before upgrading: migrations only move forward, so going back to an older version means starting it with an empty volume and restoring that backup.
+
+## How it compares
+
+[Mealie](https://github.com/mealie-recipes/mealie) and [Tandoor](https://github.com/TandoorRecipes/recipes) are the well-known self-hosted recipe managers, and they do much more than Manna. Choose one of them if you want meal plans, shopping lists, or separate accounts for the people you cook with.
+
+Manna leaves all of that out. It keeps your recipes, finds them quickly, and gets you through cooking them. Choose it if a meal planner is more than you need, or if you want something small to run on an old computer or a Raspberry Pi with a 64-bit system.
 
 ## Development
 
