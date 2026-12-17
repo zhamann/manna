@@ -1,6 +1,8 @@
 ---
 import { CookMode } from "@/components/cook-mode"
 import Layout from "@/layouts/main.astro"
+import { illustrationFor } from "@/lib/illustrations"
+import { inlineIngredients } from "@/lib/ingredients"
 import { getDatabase } from "@/server/database"
 import { getRecipe, recordView } from "@/server/library"
 import { parseId } from "@/server/params"
@@ -13,9 +15,13 @@ recordView(getDatabase(), recipe.id)
 const { title, ingredients, steps } = recipe
 ---
 
-<Layout title={title} hue={recipe.sectionColor} cook>
+<Layout title={title} hue={recipe.sectionColor}>
   <CookMode
     client:only="react"
-    recipe={{ id: recipe.id, title, ingredients, steps }}
+    id={recipe.id}
+    title={title}
+    ingredients={ingredients}
+    steps={inlineIngredients(ingredients, steps)}
+    illustration={illustrationFor(recipe)}
   />
 </Layout>

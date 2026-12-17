@@ -1,7 +1,7 @@
 {
   "name": "manna",
   "type": "module",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "engines": {
     "node": ">=26"
@@ -34,7 +34,8 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/eb-garamond": "^5.3.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",

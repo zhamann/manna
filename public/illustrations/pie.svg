@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 210">
+<mask id="ink"><rect width="310" height="210" fill="black"/><g stroke="white" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke-width="2.6" fill="black" d="M30 111Q143 150 279 110L254 154Q151 197 53 154Z"/>
+<path stroke-width="1.6" fill="none" d="M46 124l8 25 M52.4 126l7.5 25 M58.8 128l7 25 M65.2 129l6.5 25 M71.6 131l6 25 M78 133l5.5 25 M84.4 134l5 25 M90.8 136l4.5 25 M97.2 137l4 25 M103.6 138l3.5 25 M110 139l3 25 M116.4 140l2.5 25 M122.8 141l2 25 M129.2 142l1.5 25 M135.6 142l1 25 M142 143l0.5 25 M148.4 143l0 25 M154.8 143l-0.5 25 M161.2 143l-1 25 M167.6 142l-1.5 25 M174 142l-2 25 M180.4 141l-2.5 25 M186.8 140l-3 25 M193.2 140l-3.5 25 M199.6 138l-4 25 M206 137l-4.5 25 M212.4 136l-5 25 M218.8 134l-5.5 25 M225.2 133l-6 25 M231.6 131l-6.5 25 M238 129l-7 25 M244.4 128l-7.5 25 M250.8 126l-8 25 M257.2 124l-8.5 25"/>
+<path stroke-width="2.6" fill="black" d="M28 105C32 27 264 27 282 101C284 153 22 158 28 105Z"/>
+<path stroke-width="2.3" fill="none" d="M43 98C65 42 236 40 267 98Q172 151 43 98Z"/>
+<path stroke-width="2.5" fill="none" d="M50 97q8 15 14 2 M65 103q8 15 14 2 M80 108q8 15 14 2 M95 113q8 15 14 2 M110 117q8 15 14 2 M125 120q8 15 14 2 M140 122q8 15 14 2 M155 122q8 15 14 2 M170 121q8 15 14 2 M185 118q8 15 14 2 M200 115q8 15 14 2 M215 110q8 15 14 2 M230 105q8 15 14 2 M245 99q8 15 14 2"/>
+<path stroke-width="3.2" fill="none" d="M152 99q-25 -22 -41 -24 M152 99q-3 -22 -1 -24 M152 99q19 -22 39 -24"/>
+</g></mask>
+<rect width="310" height="210" mask="url(#ink)" fill="black"/>
+</svg>

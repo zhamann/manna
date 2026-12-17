@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 210">
+<mask id="ink"><rect width="310" height="210" fill="black"/><g stroke="white" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke-width="2.6" fill="black" d="M34 145C14 109 99 38 184 38Q267 34 279 89Q296 146 181 169Q64 192 34 145Z"/>
+<path stroke-width="1.7" fill="none" d="M36 135Q77 183 199 150Q265 133 277 90M49 141Q134 182 246 126"/>
+<g transform="translate(0 0)">
+<path stroke-width="2.6" fill="black" d="M78 84Q92 57 140 122Q120 98 78 84Z"/>
+<path stroke-width="1" fill="none" d="M86 82l8 3 M91 85l8 3 M96 88l8 3 M101 91l8 3 M106 94l8 3 M111 97l8 3 M116 100l8 3"/>
+</g> <g transform="translate(47 -12)">
+<path stroke-width="2.6" fill="black" d="M78 84Q92 57 140 122Q120 98 78 84Z"/>
+<path stroke-width="1" fill="none" d="M86 82l8 3 M91 85l8 3 M96 88l8 3 M101 91l8 3 M106 94l8 3 M111 97l8 3 M116 100l8 3"/>
+</g> <g transform="translate(94 -24)">
+<path stroke-width="2.6" fill="black" d="M78 84Q92 57 140 122Q120 98 78 84Z"/>
+<path stroke-width="1" fill="none" d="M86 82l8 3 M91 85l8 3 M96 88l8 3 M101 91l8 3 M106 94l8 3 M111 97l8 3 M116 100l8 3"/>
+</g>
+<path stroke-width="1.2" fill="none" d="M48 137l11 10 M54 140l11 11 M60 143l11 12 M66 146l11 10 M72 149l11 11 M78 151l11 12 M84 153l11 10 M90 155l11 11 M96 157l11 12 M102 158l11 10 M108 159l11 11 M114 159l11 12 M120 159l11 10 M126 158l11 11 M132 157l11 12 M138 156l11 10 M144 154l11 11 M150 152l11 12 M156 150l11 10 M162 147l11 11 M168 144l11 12 M174 141l11 10 M180 138l11 11 M186 135l11 12 M192 132l11 10 M198 129l11 11 M204 126l11 12 M210 124l11 10 M216 122l11 11 M222 120l11 12 M228 118l11 10 M234 117l11 11"/>
+<path stroke-width="1.2" fill="none" d="M67 98l2 -1 M104 121l2 -1 M141 104l2 -1 M178 127l2 -1 M215 110l2 -1 M73 133l2 -1 M110 116l2 -1 M147 99l2 -1 M184 122l2 -1 M221 105l2 -1 M79 128l2 -1 M116 111l2 -1 M153 134l2 -1 M190 117l2 -1 M227 100l2 -1 M85 123l2 -1 M122 106l2 -1 M159 129l2 -1 M196 112l2 -1 M233 135l2 -1 M91 118l2 -1 M128 101l2 -1 M165 124l2 -1 M202 107l2 -1 M239 130l2 -1 M97 113l2 -1 M134 136l2 -1 M171 119l2 -1 M208 102l2 -1 M245 125l2 -1 M103 108l2 -1 M140 131l2 -1 M177 114l2 -1 M214 137l2 -1 M72 120l2 -1 M109 103l2 -1 M146 126l2 -1 M183 109l2 -1 M220 132l2 -1 M78 115l2 -1 M115 98l2 -1 M152 121l2 -1 M189 104l2 -1 M226 127l2 -1 M84 110l2 -1 M121 133l2 -1 M158 116l2 -1 M195 99l2 -1 M232 122l2 -1 M90 105l2 -1 M127 128l2 -1 M164 111l2 -1 M201 134l2 -1 M238 117l2 -1 M96 100l2 -1 M133 123l2 -1 M170 106l2 -1 M207 129l2 -1 M244 112l2 -1 M102 135l2 -1 M139 118l2 -1 M176 101l2 -1 M213 124l2 -1 M71 107l2 -1 M108 130l2 -1 M145 113l2 -1 M182 136l2 -1 M219 119l2 -1 M77 102l2 -1"/>
+</g></mask>
+<rect width="310" height="210" mask="url(#ink)" fill="black"/>
+</svg>
