@@ -25,6 +25,8 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
   SidebarRail,
+  SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar"
 import { storeCollapsedSections } from "@/lib/collapsed-sections"
 import { nextHue } from "@/lib/hues"
@@ -46,6 +48,7 @@ export function AppSidebar({
   activeRecipeId?: number
   collapsedSectionIds: number[]
 }) {
+  const { open: sidebarOpen, isMobile } = useSidebar()
   const [query, setQuery] = React.useState("")
   const [collapsed, setCollapsed] = React.useState(
     () => new Set(collapsedSectionIds)
@@ -53,8 +56,8 @@ export function AppSidebar({
   const activeRef = React.useRef<HTMLAnchorElement>(null)
 
   React.useEffect(() => {
-    activeRef.current?.scrollIntoView({ block: "nearest" })
-  }, [])
+    if (sidebarOpen) activeRef.current?.scrollIntoView({ block: "nearest" })
+  }, [sidebarOpen])
 
   const searching = query.trim() !== ""
   const visibleSections = filterSections(sections, query)
@@ -69,23 +72,28 @@ export function AppSidebar({
   }
 
   return (
-    <Sidebar variant="inset">
+    <Sidebar inert={!isMobile && !sidebarOpen ? true : undefined}>
       <SidebarHeader ref={focusMobilePanel}>
         <SidebarMenu>
-          <SidebarMenuItem>
+          <SidebarMenuItem className="flex items-center">
             <SidebarMenuButton
               size="lg"
               className="gap-3 px-2"
               render={<a href="/" />}
             >
-              <div className="flex aspect-square size-9 items-center justify-center rounded-xl bg-sidebar-primary text-sidebar-primary-foreground">
+              <div className="flex aspect-square size-9 items-center justify-center">
                 <MannaMark className="size-5" />
               </div>
-              <span className="type-display text-xl">Manna</span>
+              <span className="type-display text-2xl">Manna</span>
             </SidebarMenuButton>
+            <SidebarTrigger />
           </SidebarMenuItem>
         </SidebarMenu>
-        <SearchForm value={query} onValueChange={setQuery} />
+        <SearchForm
+          focused={sidebarOpen && !isMobile}
+          value={query}
+          onValueChange={setQuery}
+        />
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>

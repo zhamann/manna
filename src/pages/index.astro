@@ -1,18 +1,15 @@
 ---
-import { IconPlus } from "@tabler/icons-react"
-
-import { CookProgress } from "@/components/cook-progress"
-import { MannaMark } from "@/components/manna-mark"
-import { NewSectionButton } from "@/components/section-dialog"
+import { IconPlus, IconSettings } from "@tabler/icons-react"
 import { cn } from "cn"
-
+import { CookProgress } from "@/components/cook-progress"
+import { RecentRecipes } from "@/components/recent-recipes"
+import { NewSectionButton } from "@/components/section-dialog"
 import { buttonVariants } from "@/components/ui/button"
 import {
   Empty,
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
-  EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
 import AppLayout from "@/layouts/app.astro"
@@ -24,121 +21,93 @@ import {
 } from "@/server/library"
 
 const db = getDatabase()
-const hasSections = listSections(db).length > 0
-const [lastViewed, ...viewed] = listRecentlyViewed(db, 1 + 4)
-const added = listRecentlyAdded(db, 6)
+const sections = listSections(db)
+const viewed = listRecentlyViewed(db, 5)
+const added = listRecentlyAdded(db, 5)
+const [last] = viewed
 ---
 
-<AppLayout>
-  {hasSections && (
+<AppLayout sections={sections}>
+  <div slot="actions" class="flex items-center @2xl:gap-4">
+    {sections.length > 0 && (
+      <a
+        href="/recipes/new"
+        class={cn(buttonVariants({ variant: "ghost" }), "text-base")}
+        aria-label="New recipe"
+      >
+        <IconPlus className="size-5" />
+        <span class="max-sm:sr-only">New recipe</span>
+      </a>
+    )}
     <a
-      slot="actions"
-      href="/recipes/new"
-      class={cn(buttonVariants({ variant: "default" }))}
+      href="/settings"
+      class={cn(buttonVariants({ variant: "ghost", size: "icon" }))}
+      aria-label="Settings"
     >
-      <IconPlus />
-      New recipe
+      <IconSettings className="size-5" />
     </a>
-  )}
-  {added.length > 0 && (
-    <div
-      slot="hero"
-      class="mx-auto w-full max-w-5xl px-5 pt-2 pb-8 md:px-10 md:pt-6 md:pb-10"
-    >
-      <h1 class="type-display text-5xl leading-none md:text-7xl">
-        What's cooking?
-      </h1>
-    </div>
-  )}
-  {added.length > 0 ? (
-    <div class="@container mx-auto flex w-full max-w-5xl flex-col gap-10 px-5 pt-6 pb-16 md:px-10 md:pt-0">
-      {lastViewed && (
-        <section class="flex flex-col gap-3">
-          <h2 class="font-semibold">Recently viewed</h2>
-          <div class="grid grid-cols-2 gap-3 @3xl:auto-rows-[9rem] @3xl:grid-cols-4">
-            <div
-              data-hue={lastViewed.sectionColor}
-              class="relative col-span-2 flex min-h-44 flex-col justify-between gap-6 rounded-3xl bg-secondary p-5 text-secondary-foreground @3xl:row-span-2 @3xl:p-7"
-            >
-              <p class="flex items-center gap-2 text-sm font-semibold">
-                <span class="size-2 rounded-full bg-swatch" />
-                {lastViewed.sectionName}
-              </p>
+  </div>
+  {sections.length > 0 ? (
+    <div class="mx-auto w-full max-w-6xl px-6 pt-6 pb-16 @2xl:pt-14">
+      <div class="gap-14 @xl:columns-2 @4xl:columns-3 @5xl:gap-18">
+        {sections.map((section) => (
+          <section
+            id={`section-${section.id}`}
+            class="mb-10 scroll-mt-24 break-inside-avoid"
+          >
+            <h2 class="type-display mb-3 border-b pb-4 text-4xl">
+              {section.name}
+            </h2>
+            <ul class="type-book text-[1.45rem]">
+              {section.recipes.map((recipe) => (
+                <li class="flex items-center justify-between gap-2">
+                  <a
+                    class="block py-2 hover:underline"
+                    href={`/recipes/${recipe.id}`}
+                  >
+                    {recipe.title}
+                  </a>
+                  {recipe.id === last?.id && (
+                    <CookProgress
+                      client:load
+                      compact
+                      recipeId={last.id}
+                      stepCount={last.stepCount}
+                    />
+                  )}
+                </li>
+              ))}
+            </ul>
+            {section.recipes.length === 0 && (
               <a
-                href={`/recipes/${lastViewed.id}`}
-                class="type-display text-4xl leading-[0.95] text-balance after:absolute after:inset-0 after:rounded-3xl @3xl:text-6xl"
+                href={`/recipes/new?section=${section.id}`}
+                class={cn(buttonVariants({ variant: "link" }), "px-0")}
               >
-                {lastViewed.title}
+                <IconPlus />
+                Add recipe
               </a>
-              <CookProgress
-                client:load
-                recipeId={lastViewed.id}
-                stepCount={lastViewed.stepCount}
-              />
-            </div>
-            {viewed.map((recipe) => (
-              <a
-                href={`/recipes/${recipe.id}`}
-                data-hue={recipe.sectionColor}
-                class="flex min-h-28 flex-col justify-between gap-4 rounded-3xl bg-secondary p-4 text-secondary-foreground transition-transform hover:-translate-y-0.5 @3xl:p-5"
-              >
-                <span class="flex min-w-0 items-center gap-2 text-sm font-semibold">
-                  <span class="size-2 shrink-0 rounded-full bg-swatch" />
-                  <span class="truncate">{recipe.sectionName}</span>
-                </span>
-                <span class="line-clamp-2 text-xl leading-tight font-semibold tracking-tight">
-                  {recipe.title}
-                </span>
-              </a>
-            ))}
-          </div>
-        </section>
-      )}
-      <section class="flex flex-col gap-3">
-        <h2 class="font-semibold">Recently added</h2>
-        <ul class="grid gap-x-10 @3xl:grid-cols-2">
-          {added.map((recipe) => (
-            <li class="border-t">
-              <a
-                href={`/recipes/${recipe.id}`}
-                class="flex h-13 items-center gap-3 font-semibold hover:underline hover:underline-offset-4"
-              >
-                <span
-                  data-hue={recipe.sectionColor}
-                  class="size-2 shrink-0 rounded-full bg-swatch"
-                />
-                <span class="truncate">{recipe.title}</span>
-                <span class="ml-auto shrink-0 text-sm font-normal text-muted-foreground">
-                  {recipe.sectionName}
-                </span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      </section>
+            )}
+          </section>
+        ))}
+      </div>
+      <div class="mt-10 flex flex-wrap gap-3 border-t pt-5">
+        <NewSectionButton client:load quiet />
+        <RecentRecipes client:load title="Recently viewed" recipes={viewed} />
+        <RecentRecipes client:load title="Recently added" recipes={added} />
+      </div>
     </div>
   ) : (
-    <Empty className="flex-1">
+    <Empty>
       <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <MannaMark />
-        </EmptyMedia>
-        <EmptyTitle>No recipes yet</EmptyTitle>
+        <EmptyTitle className="type-display text-4xl">
+          No recipes yet
+        </EmptyTitle>
         <EmptyDescription>
-          {hasSections
-            ? "Add your first recipe, or import one from a link."
-            : "Start by creating a section, like Baking or Weeknight dinners."}
+          Create a section, like Baking or Weeknight dinners, to get started.
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
-        {hasSections ? (
-          <a href="/recipes/new" class={cn(buttonVariants())}>
-            <IconPlus />
-            New recipe
-          </a>
-        ) : (
-          <NewSectionButton client:load />
-        )}
+        <NewSectionButton client:load />
       </EmptyContent>
     </Empty>
   )}

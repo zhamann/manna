@@ -136,6 +136,7 @@ describe("recipes", () => {
     const section = createSection(db, "Baking", "rose")
     const input = {
       ...recipe(section.id, "Scones"),
+      illustration: "lemon" as const,
       description: "Flaky.",
       cookTime: "20 min",
       sourceUrl: "https://example.com/scones",
@@ -158,6 +159,7 @@ describe("recipes", () => {
 
     updateRecipe(db, id, {
       ...recipe(breakfast.id, "Cheese scones"),
+      illustration: "bread",
       steps: ["Grate cheese.", "Mix.", "Bake."],
     })
 
@@ -165,6 +167,7 @@ describe("recipes", () => {
       sectionId: breakfast.id,
       sectionName: "Breakfast",
       title: "Cheese scones",
+      illustration: "bread",
       steps: ["Grate cheese.", "Mix.", "Bake."],
     })
   })
@@ -257,7 +260,7 @@ function seedBakingWithAGapInIds() {
   const baking = createSection(db, "Baking")
   createSection(db, "Empty")
   const scones = createRecipe(db, recipe(baking.id, "Scones"))
-  createRecipe(db, recipe(baking.id, "Bread"))
+  createRecipe(db, { ...recipe(baking.id, "Bread"), illustration: "none" })
   deleteRecipe(db, scones)
 }
 

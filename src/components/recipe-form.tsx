@@ -20,6 +20,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import type { ImportedRecipe } from "@/server/import"
 import type { Recipe, Section } from "@/server/library"
+import { ILLUSTRATION_CHOICES } from "@/lib/illustrations"
 import { textField } from "@/lib/form"
 
 type Errors = Record<string, string[] | undefined>
@@ -71,6 +72,9 @@ export function RecipeForm({
     const input = {
       sectionId: Number(form.get("sectionId")),
       title: field("title"),
+      illustration: ILLUSTRATION_CHOICES.find(
+        (name) => name === field("illustration")
+      ),
       description: field("description"),
       servings: field("servings"),
       prepTime: field("prepTime"),
@@ -145,6 +149,23 @@ export function RecipeForm({
             ))}
           </NativeSelect>
           <FieldError>{error("sectionId")}</FieldError>
+        </Field>
+        <Field data-invalid={invalid("illustration")}>
+          <FieldLabel htmlFor="illustration">Illustration</FieldLabel>
+          <NativeSelect
+            id="illustration"
+            name="illustration"
+            defaultValue={recipe?.illustration ?? ""}
+            className="w-full"
+          >
+            <NativeSelectOption value="">Automatic</NativeSelectOption>
+            {ILLUSTRATION_CHOICES.map((name) => (
+              <NativeSelectOption key={name} value={name}>
+                {name.charAt(0).toUpperCase() + name.slice(1)}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+          <FieldError>{error("illustration")}</FieldError>
         </Field>
         <Field data-invalid={invalid("description")}>
           <FieldLabel htmlFor="description">Description</FieldLabel>

@@ -7,27 +7,27 @@ import {
 } from "@/lib/collapsed-sections"
 import type { Hue } from "@/lib/hues"
 import { getDatabase } from "@/server/database"
-import { listSections } from "@/server/library"
+import { listSections, type SectionWithRecipes } from "@/server/library"
 
 interface Props {
+  sections?: SectionWithRecipes[]
   title?: string
   hue?: Hue
   activeRecipeId?: number
 }
 
-const { title, hue, activeRecipeId } = Astro.props
+const { title, hue, activeRecipeId, sections } = Astro.props
 const { cookies } = Astro
 ---
 
 <Layout title={title} hue={hue}>
   <AppShell
     client:load
-    sections={listSections(getDatabase())}
+    sections={sections ?? listSections(getDatabase())}
     activeRecipeId={activeRecipeId}
     collapsedSectionIds={parseCollapsedSections(
       cookies.get(COLLAPSED_SECTIONS_COOKIE)?.value
     )}
-    sidebarOpen={cookies.get("sidebar_state")?.value !== "false"}
   >
     {Astro.slots.has("actions") && <slot name="actions" slot="actions" />}
     {Astro.slots.has("hero") && <slot name="hero" slot="hero" />}

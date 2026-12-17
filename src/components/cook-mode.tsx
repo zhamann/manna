@@ -1,9 +1,8 @@
 import {
   IconBasket,
+  IconChevronDown,
   IconChevronLeft,
   IconChevronRight,
-  IconConfetti,
-  IconPencil,
   IconSun,
   IconSunOff,
   IconX,
@@ -12,296 +11,250 @@ import { cn } from "cn"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
+import { Engraving } from "@/components/engraving"
+import { Instruction } from "@/components/instruction"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Drawer,
+  DrawerClose,
   DrawerContent,
   DrawerHeader,
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/drawer"
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty"
-import { Item, ItemContent } from "@/components/ui/item"
-import { Progress } from "@/components/ui/progress"
 import { Toaster } from "@/components/ui/sonner"
 import { savedStep, saveStep } from "@/lib/cook-progress"
+import type { Illustration } from "@/lib/illustrations"
+import type { StepPart } from "@/lib/ingredients"
 import {
   canKeepScreenAwake,
   screenWakeLock,
   type ScreenWakeLock,
 } from "@/lib/wake-lock"
 import { useIsMobile } from "@/hooks/use-mobile"
-import type { Recipe } from "@/server/library"
 
-type CookRecipe = Pick<Recipe, "id" | "title" | "ingredients" | "steps">
-
-export function CookMode({ recipe }: { recipe: CookRecipe }) {
-  const { steps, ingredients } = recipe
-  const [current, setCurrent] = useState(
-    () => savedStep(recipe.id, steps.length) ?? 0
-  )
-  const [currentInView, setCurrentInView] = useState(true)
-  const scroller = useRef<HTMLElement>(null)
-  const stepRefs = useRef<(HTMLButtonElement | null)[]>([])
-  const scrolledOnce = useRef(false)
-  const done = current === steps.length
-
+export function CookMode({
+  id,
+  title,
+  ingredients,
+  steps,
+  illustration,
+}: {
+  id: number
+  title: string
+  ingredients: string[]
+  steps: StepPart[][]
+  illustration?: Illustration
+}) {
+  const [current, setCurrent] = useState(() => savedStep(id, steps.length) ?? 0)
   const keepAwake = useKeepAwake()
   const isMobile = useIsMobile()
-
-  const go = (step: number) =>
-    setCurrent(Math.max(0, Math.min(step, steps.length)))
-
-  function scrollToCurrent() {
-    const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches
-    stepRefs.current[current]?.scrollIntoView({
-      block: "center",
-      behavior: scrolledOnce.current && !reduceMotion ? "smooth" : "instant",
-    })
-    scrolledOnce.current = true
-  }
-
-  useEffect(scrollToCurrent, [current])
-
-  useEffect(
-    () => saveStep(recipe.id, done ? undefined : current),
-    [recipe.id, current, done]
+  const step = steps[current]
+  const href = `/recipes/${id}`
+  const ingredientList = (
+    <ul className="divide-y type-book text-xl">
+      {numbered(ingredients).map(({ text: ingredient, number }) => (
+        <li key={number} className="py-3">
+          {ingredient}
+        </li>
+      ))}
+    </ul>
   )
 
-  useEffect(() => {
-    const step = stepRefs.current[current]
-    if (!step) return
-    const observer = new IntersectionObserver(
-      (entries) =>
-        setCurrentInView(entries.some((entry) => entry.isIntersecting)),
-      { root: scroller.current }
-    )
-    observer.observe(step)
-    return () => observer.disconnect()
-  }, [current])
-
+  useEffect(() => saveStep(id, step ? current : undefined), [id, step, current])
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.metaKey || event.ctrlKey || event.altKey) return
-      const onControl =
-        event.target instanceof Element && event.target.closest("button, a")
-      if (["ArrowDown", "ArrowRight", "PageDown"].includes(event.key)) {
+      if (
+        event.altKey ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.defaultPrevented ||
+        document.querySelector('[role="dialog"]')
+      )
+        return
+      if (
+        event.key === " " &&
+        event.target instanceof Element &&
+        event.target.closest("button,a")
+      )
+        return
+      if (["ArrowDown", "ArrowRight", "PageDown", " "].includes(event.key)) {
         event.preventDefault()
-        setCurrent((step) => Math.min(step + 1, steps.length))
-      } else if (event.key === " " && !onControl) {
+        setCurrent((value) => Math.min(value + 1, steps.length))
+      } else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(event.key)) {
         event.preventDefault()
-        setCurrent((step) => Math.min(step + 1, steps.length))
-      } else if (["ArrowUp", "ArrowLeft", "PageUp"].includes(event.key)) {
-        event.preventDefault()
-        setCurrent((step) => Math.max(step - 1, 0))
+        setCurrent((value) => Math.max(0, value - 1))
       }
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [steps.length])
 
-  const recipeHref = `/recipes/${recipe.id}`
-  const ingredientList = (
-    <ul className="divide-y border-t">
-      {numbered(ingredients).map(({ number, text }) => (
-        <li key={number} className="py-3 font-medium">
-          {text}
-        </li>
-      ))}
-    </ul>
-  )
-
   return (
-    <div className="flex h-svh flex-col surface-cook">
-      <header className="sticky top-0 z-10 flex items-center gap-3 bg-background px-4 pt-3 md:px-6 md:pt-5">
+    <div className="mx-auto flex h-dvh max-w-6xl flex-col px-5 md:px-10">
+      <header className="sticky top-0 flex h-18 shrink-0 items-center justify-between gap-4 border-b bg-background">
         <a
-          href={recipeHref}
-          className={cn(
-            buttonVariants({ variant: "secondary", size: "icon-lg" })
-          )}
+          href={href}
+          className={cn(buttonVariants({ variant: "ghost", size: "icon-lg" }))}
           aria-label="Exit cook mode"
         >
-          <IconX />
+          <IconX className="size-5" />
         </a>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <h1 className="truncate font-semibold md:text-lg">{recipe.title}</h1>
-          <p className="text-sm text-muted-foreground">
-            {steps.length === 0
-              ? "No steps"
-              : done
-                ? "Done"
-                : `Step ${current + 1} of ${steps.length}`}
-          </p>
-        </div>
-        {ingredients.length > 0 && (
-          <Drawer>
-            <DrawerTrigger
-              render={
-                <Button variant="secondary" size="lg" className="lg:hidden" />
-              }
-            >
-              <IconBasket />
-              Ingredients
-            </DrawerTrigger>
-            <DrawerContent>
-              <DrawerHeader>
-                <DrawerTitle>Ingredients</DrawerTitle>
-              </DrawerHeader>
-              <div className="overflow-y-auto px-4 pb-8">{ingredientList}</div>
-            </DrawerContent>
-          </Drawer>
+        <h1 className="truncate type-display text-2xl md:text-3xl">{title}</h1>
+        {keepAwake.supported ? (
+          <Button
+            variant="ghost"
+            size="icon-lg"
+            aria-label="Keep awake"
+            aria-pressed={keepAwake.on}
+            onClick={async () => {
+              const on = await keepAwake.set(!keepAwake.on)
+              if (!isMobile) return
+              if (on) toast.success("The screen will stay on while you cook")
+              else if (!keepAwake.on) toast.error("Couldn’t keep the screen on")
+              else toast("The screen can turn off again")
+            }}
+          >
+            {keepAwake.on ? (
+              <IconSun className="size-5" />
+            ) : (
+              <IconSunOff className="size-5" />
+            )}
+          </Button>
+        ) : (
+          <span className="size-10" />
         )}
       </header>
-      <Progress
-        value={steps.length === 0 ? 0 : (current / steps.length) * 100}
-        aria-label="Progress"
-        className="px-4 py-3 md:px-6 [&_[data-slot=progress-track]]:h-1.5"
-      />
-      <div className="flex min-h-0 flex-1 gap-6 lg:px-6">
-        <div className="relative flex min-h-0 flex-1 flex-col">
-          <main
-            ref={scroller}
-            className="min-h-0 flex-1 overflow-y-auto [mask-image:linear-gradient(transparent,black_12%,black_88%,transparent)]"
-          >
-            {steps.length === 0 ? (
-              <Empty className="h-full">
-                <EmptyHeader>
-                  <EmptyTitle>No steps yet</EmptyTitle>
-                  <EmptyDescription>
-                    Add steps to this recipe to cook along with it.
-                  </EmptyDescription>
-                </EmptyHeader>
-                <EmptyContent>
-                  <a
-                    href={`${recipeHref}/edit`}
-                    className={cn(buttonVariants({ variant: "outline" }))}
+      <div className="flex min-h-0 flex-1 items-center gap-12">
+        <main key={current} className="h-full min-w-0 flex-1 overflow-y-auto">
+          <div className="mx-auto flex min-h-full max-w-3xl flex-col items-center justify-center gap-6 py-6 text-center">
+            {step ? (
+              <>
+                <Engraving
+                  subject={illustration}
+                  className="w-32 md:w-44 [@media(max-height:650px)]:hidden"
+                />
+                <Drawer>
+                  <DrawerTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        className="type-book text-xl italic"
+                      />
+                    }
                   >
-                    <IconPencil />
-                    Edit recipe
-                  </a>
-                </EmptyContent>
-              </Empty>
-            ) : done ? (
-              <Empty className="h-full">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon">
-                    <IconConfetti />
-                  </EmptyMedia>
-                  <EmptyTitle>All done</EmptyTitle>
-                  <EmptyDescription>
-                    Enjoy your {recipe.title}.
-                  </EmptyDescription>
-                </EmptyHeader>
-                <EmptyContent className="flex-row justify-center">
-                  <Button variant="secondary" onClick={() => go(0)}>
+                    Step {current + 1} of {steps.length}
+                    <IconChevronDown />
+                  </DrawerTrigger>
+                  <DrawerContent>
+                    <DrawerHeader>
+                      <DrawerTitle>Method</DrawerTitle>
+                    </DrawerHeader>
+                    <ol className="mx-auto w-full max-w-3xl divide-y overflow-y-auto px-6 pb-6">
+                      {numbered(steps).map(({ text: parts, number }) => (
+                        <li key={number}>
+                          <DrawerClose
+                            render={
+                              <Button
+                                variant="ghost"
+                                className="h-auto w-full items-start justify-start gap-4 py-3 text-left type-book text-xl font-normal whitespace-normal"
+                                aria-current={
+                                  number === current + 1 ? "step" : undefined
+                                }
+                                onClick={() => setCurrent(number - 1)}
+                              />
+                            }
+                          >
+                            <span className="italic">{number}</span>
+                            <span>
+                              <Instruction parts={parts} />
+                            </span>
+                          </DrawerClose>
+                        </li>
+                      ))}
+                    </ol>
+                  </DrawerContent>
+                </Drawer>
+                <p
+                  className="type-display text-[2.15rem] leading-[1.14] text-balance whitespace-pre-line md:text-5xl"
+                  aria-live="polite"
+                >
+                  <Instruction parts={step} />
+                </p>
+                {ingredients.length > 0 && (
+                  <Drawer>
+                    <DrawerTrigger
+                      render={
+                        <Button
+                          variant="ghost"
+                          size="lg"
+                          className="mt-3 text-base lg:hidden"
+                        />
+                      }
+                    >
+                      <IconBasket className="size-5" />
+                      Ingredients
+                    </DrawerTrigger>
+                    <DrawerContent>
+                      <DrawerHeader>
+                        <DrawerTitle>Ingredients</DrawerTitle>
+                      </DrawerHeader>
+                      <div className="overflow-y-auto px-6 pb-6">
+                        {ingredientList}
+                      </div>
+                    </DrawerContent>
+                  </Drawer>
+                )}
+              </>
+            ) : (
+              <>
+                <h2 className="type-display text-5xl">
+                  {steps.length ? "All done" : "No steps yet"}
+                </h2>
+                {steps.length > 0 ? (
+                  <Button variant="ghost" onClick={() => setCurrent(0)}>
                     Start over
                   </Button>
-                  <a href={recipeHref} className={cn(buttonVariants())}>
-                    Back to recipe
+                ) : (
+                  <a href={`${href}/edit`} className={cn(buttonVariants())}>
+                    Edit recipe
                   </a>
-                </EmptyContent>
-              </Empty>
-            ) : (
-              <ol className="mx-auto flex max-w-4xl flex-col gap-4 px-2 py-[40svh] md:gap-6 md:px-4">
-                {numbered(steps).map(({ number, text: step }) => {
-                  const index = number - 1
-                  return (
-                    <li key={number}>
-                      <Item
-                        render={
-                          <button
-                            type="button"
-                            ref={(element) => {
-                              stepRefs.current[index] = element
-                            }}
-                            aria-current={
-                              index === current ? "step" : undefined
-                            }
-                            onClick={() => go(index)}
-                          />
-                        }
-                        className={cn(
-                          "text-left type-display text-3xl leading-[1.12] transition-opacity hover:bg-transparent md:text-5xl",
-                          index !== current && "opacity-35 hover:opacity-60"
-                        )}
-                      >
-                        <ItemContent className="block whitespace-pre-line">
-                          <span className="mr-2 align-super font-sans text-sm font-bold tracking-normal tabular-nums opacity-80 md:mr-3">
-                            {index + 1}
-                          </span>
-                          {step}
-                        </ItemContent>
-                      </Item>
-                    </li>
-                  )
-                })}
-              </ol>
+                )}
+                <a
+                  href={href}
+                  className={cn(buttonVariants({ variant: "outline" }))}
+                >
+                  Back to recipe
+                </a>
+              </>
             )}
-          </main>
-          {!done && !currentInView && (
-            <Button
-              className="absolute bottom-4 left-1/2 -translate-x-1/2"
-              onClick={scrollToCurrent}
-            >
-              Back to current step
-            </Button>
-          )}
-        </div>
-        {ingredients.length > 0 && (
-          <aside className="my-6 hidden max-h-[calc(100%-3rem)] w-80 shrink-0 self-center overflow-y-auto rounded-3xl bg-secondary p-6 pb-3 backdrop-blur-md lg:block">
-            <h2 className="mb-2 font-semibold">Ingredients</h2>
+          </div>
+        </main>
+        {step && ingredients.length > 0 && (
+          <aside className="hidden max-h-full w-72 overflow-y-auto py-6 lg:block">
+            <h2 className="mb-3 type-display text-3xl">Ingredients</h2>
             {ingredientList}
           </aside>
         )}
       </div>
       {steps.length > 0 && (
-        <footer className="flex items-center gap-2 p-4 md:px-6 md:pb-6">
-          <p className="mr-auto hidden text-sm text-muted-foreground lg:block">
-            Press space or the arrow keys to move between steps.
+        <footer className="flex shrink-0 items-center gap-3 border-t pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+          <p className="mr-auto hidden text-sm text-muted-foreground md:block">
+            Use the arrow keys to move between steps.
           </p>
-          {keepAwake.supported && (
-            <Button
-              size="lg"
-              variant="secondary"
-              className="size-12 md:w-auto md:px-5"
-              aria-label="Keep awake"
-              aria-pressed={keepAwake.on}
-              onClick={async () => {
-                const on = !keepAwake.on
-                const held = await keepAwake.set(on)
-                if (!isMobile) return
-                const options = { id: "keep-awake" }
-                if (!on) toast("The screen can turn off again", options)
-                else if (held) toast("The screen will stay on", options)
-                else toast.error("Couldn't keep the screen on", options)
-              }}
-            >
-              {keepAwake.on ? <IconSun /> : <IconSunOff />}
-              <span className="hidden md:inline">Keep awake</span>
-            </Button>
-          )}
           <Button
-            size="lg"
-            variant="secondary"
-            className="h-12 flex-1 sm:ml-auto sm:flex-none sm:px-6 lg:ml-0"
+            variant="ghost"
             disabled={current === 0}
-            onClick={() => go(current - 1)}
+            className="h-14 flex-1 text-base md:max-w-44"
+            onClick={() => setCurrent(current - 1)}
           >
             <IconChevronLeft />
             Previous
           </Button>
-          {!done && (
+          {step && (
             <Button
-              size="lg"
-              className="h-12 flex-1 sm:flex-none sm:px-8"
-              onClick={() => go(current + 1)}
+              className="h-14 flex-1 text-base md:max-w-44"
+              onClick={() => setCurrent(current + 1)}
             >
               {current === steps.length - 1 ? "Finish" : "Next"}
               <IconChevronRight />
@@ -310,10 +263,9 @@ export function CookMode({ recipe }: { recipe: CookRecipe }) {
         </footer>
       )}
       <Toaster
-        theme="dark"
         position="bottom-left"
-        offset={{ bottom: 72, left: 16 }}
-        mobileOffset={{ bottom: 72, left: 16, right: 16 }}
+        offset={{ bottom: 88, left: 16 }}
+        mobileOffset={{ bottom: 88, left: 16, right: 16 }}
       />
     </div>
   )
@@ -341,6 +293,6 @@ function useKeepAwake() {
   return { supported: canKeepScreenAwake(), on, set }
 }
 
-function numbered(texts: string[]) {
-  return texts.map((text, position) => ({ number: position + 1, text }))
+function numbered<T>(entries: T[]) {
+  return entries.map((text, index) => ({ number: index + 1, text }))
 }

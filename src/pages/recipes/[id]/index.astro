@@ -1,16 +1,14 @@
 ---
-import {
-  IconExternalLink,
-  IconPencil,
-  IconToolsKitchen2,
-} from "@tabler/icons-react"
-
-import { Badge } from "@/components/ui/badge"
+import { IconExternalLink } from "@tabler/icons-react"
 import { cn } from "cn"
 
+import { CookProgress } from "@/components/cook-progress"
+import { Engraving } from "@/components/engraving"
+import { Instruction } from "@/components/instruction"
 import { buttonVariants } from "@/components/ui/button"
-import { Separator } from "@/components/ui/separator"
 import AppLayout from "@/layouts/app.astro"
+import { illustrationFor } from "@/lib/illustrations"
+import { inlineIngredients, splitIngredient } from "@/lib/ingredients"
 import { getDatabase } from "@/server/database"
 import { getRecipe, recordView } from "@/server/library"
 import { parseId } from "@/server/params"
@@ -20,10 +18,11 @@ const recipe = id && getRecipe(getDatabase(), id)
 if (!recipe) return Astro.rewrite("/404")
 recordView(getDatabase(), recipe.id)
 
+const steps = inlineIngredients(recipe.ingredients, recipe.steps)
 const facts = [
-  { label: "Serves", value: recipe.servings },
   { label: "Prep", value: recipe.prepTime },
   { label: "Cook", value: recipe.cookTime },
+  { label: "Makes", value: recipe.servings },
 ].filter((fact) => fact.value)
 ---
 
@@ -35,120 +34,102 @@ const facts = [
   <a
     slot="actions"
     href={`/recipes/${recipe.id}/edit`}
-    class={cn(buttonVariants({ variant: "ghost" }))}
+    class={cn(buttonVariants({ variant: "ghost" }), "text-base")}
   >
-    <IconPencil />
     Edit
   </a>
-  <header
-    slot="hero"
-    class="mx-auto flex w-full max-w-5xl flex-col items-start gap-4 px-5 pt-2 pb-8 md:gap-5 md:px-10 md:pt-6 md:pb-10"
-  >
-    <Badge variant="secondary" className="h-7 gap-2 px-3 text-sm">
-      <span class="size-2 rounded-full bg-swatch"></span>
-      {recipe.sectionName}
-    </Badge>
-    <h1 class="type-display text-5xl leading-[0.95] text-balance md:text-7xl xl:text-8xl">
-      {recipe.title}
-    </h1>
-    {recipe.description && (
-      <p class="max-w-2xl text-lg text-muted-foreground md:text-xl">
-        {recipe.description}
-      </p>
-    )}
-    <div class="mt-2 flex w-full flex-col gap-x-8 gap-y-6 sm:w-auto sm:flex-row sm:items-center">
-      {recipe.steps.length > 0 && (
-        <a
-          href={`/recipes/${recipe.id}/cook`}
-          class={cn(
-            buttonVariants({ size: "lg" }),
-            "h-12 px-6 text-base max-sm:order-last"
-          )}
-        >
-          <IconToolsKitchen2 />
-          Start cooking
-        </a>
-      )}
-      {(facts.length > 0 || recipe.sourceUrl) && (
-        <dl class="flex flex-wrap items-center gap-x-5 gap-y-3">
-          {facts.map(({ label, value }, index) => (
-            <>
-              {index > 0 && (
-                <Separator
-                  orientation="vertical"
-                  className="h-8 max-sm:hidden"
-                />
-              )}
-              <div class="flex flex-col">
-                <dt class="text-sm text-muted-foreground">{label}</dt>
-                <dd class="font-semibold">{value}</dd>
-              </div>
-            </>
+  <article class="mx-auto w-full max-w-[69rem] px-5 pt-4 pb-16 @xl:px-10 @3xl:px-15 @3xl:pt-8">
+    <header class="mb-6 flex flex-col-reverse items-start gap-4 @xl:flex-row @xl:items-center @xl:justify-between @xl:gap-8">
+      <div class="min-w-0 py-2">
+        <h1 class="type-display text-[3.4rem] leading-none text-balance @2xl:text-7xl @4xl:text-[5.2rem]">
+          {recipe.title}
+        </h1>
+        {recipe.description && (
+          <p class="type-book mt-3 max-w-prose text-[1.4rem] italic @2xl:text-[1.625rem]">
+            {recipe.description}
+          </p>
+        )}
+      </div>
+      <Engraving
+        subject={illustrationFor(recipe)}
+        className="w-32 @xl:w-1/4 @4xl:mr-9"
+      />
+    </header>
+    {(facts.length > 0 || recipe.sourceUrl || steps.length > 0) && (
+      <div class="flex flex-col gap-5 border-y py-5 @xl:flex-row @xl:items-center @xl:justify-between">
+        <dl class="flex flex-wrap items-center gap-x-7 gap-y-2 text-[.95rem]">
+          {facts.map(({ label, value }) => (
+            <div class="flex gap-2">
+              <dt class="text-muted-foreground">{label}</dt>
+              <dd class="font-medium">{value}</dd>
+            </div>
           ))}
           {recipe.sourceUrl && (
-            <>
-              {facts.length > 0 && (
-                <Separator
-                  orientation="vertical"
-                  className="h-8 max-sm:hidden"
-                />
-              )}
-              <div class="flex flex-col">
-                <dt class="text-sm text-muted-foreground">Source</dt>
-                <dd>
-                  <a
-                    href={recipe.sourceUrl}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    class="inline-flex items-center gap-1 font-semibold underline-offset-4 hover:underline"
-                  >
-                    {new URL(recipe.sourceUrl).hostname.replace(/^www\./, "")}
-                    <IconExternalLink className="size-4" />
-                  </a>
-                </dd>
-              </div>
-            </>
+            <div>
+              <dt class="sr-only">Source</dt>
+              <dd>
+                <a
+                  href={recipe.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  class="inline-flex items-center gap-1 hover:underline"
+                >
+                  {new URL(recipe.sourceUrl).hostname.replace(/^www\./, "")}
+                  <IconExternalLink className="size-4" />
+                </a>
+              </dd>
+            </div>
           )}
         </dl>
-      )}
-    </div>
-  </header>
-  <article class="@container mx-auto w-full max-w-5xl px-5 pt-6 pb-16 md:px-10 md:pt-2">
-    <div class="grid items-start gap-x-12 gap-y-10 @2xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
-      <section class="flex flex-col rounded-3xl bg-secondary p-6 pb-3 text-secondary-foreground">
-        <h2 class="mb-2 font-semibold">Ingredients</h2>
-        {recipe.ingredients.length > 0 ? (
-          <ul class="divide-y divide-current/10 border-t border-current/10">
-            {recipe.ingredients.map((ingredient) => (
-              <li class="py-3 font-medium">{ingredient}</li>
+        <CookProgress
+          client:load
+          recipeId={recipe.id}
+          stepCount={steps.length}
+        />
+      </div>
+    )}
+    <div class="type-book mt-9 grid items-start gap-10 text-[1.3rem] @2xl:grid-cols-[minmax(0,30%)_1fr] @4xl:gap-18">
+      <section>
+        <h2 class="type-display mb-5 text-[2.125rem]">Ingredients</h2>
+        {recipe.ingredients.length ? (
+          <ul class="grid gap-3">
+            {recipe.ingredients.map(splitIngredient).map(({ amount, name }) => (
+              <li class="grid grid-cols-[4.5rem_1fr] gap-x-3">
+                <span class="font-medium">{amount}</span>
+                <span>{name}</span>
+              </li>
             ))}
           </ul>
         ) : (
-          <p class="pb-3">No ingredients yet.</p>
+          <p>No ingredients yet.</p>
         )}
       </section>
-      <section class="flex flex-col gap-4 @2xl:pt-6">
-        <h2 class="font-semibold">Steps</h2>
-        {recipe.steps.length > 0 ? (
-          <ol class="flex max-w-prose flex-col gap-5">
-            {recipe.steps.map((step, index) => (
-              <li class="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-4 text-lg">
-                <span class="mt-0.5 flex size-7 items-center justify-center rounded-lg bg-secondary text-sm font-bold text-secondary-foreground tabular-nums">
+      <section>
+        <h2 class="type-display mb-5 text-[2.125rem]">Method</h2>
+        {steps.length ? (
+          <ol class="grid gap-4">
+            {steps.map((parts, index) => (
+              <li class="grid grid-cols-[1.5rem_1fr] gap-3">
+                <span class="font-medium text-muted-foreground italic">
                   {index + 1}
                 </span>
-                <span class="whitespace-pre-line">{step}</span>
+                <span class="text-pretty whitespace-pre-line">
+                  <Instruction parts={parts} />
+                </span>
               </li>
             ))}
           </ol>
         ) : (
-          <p class="text-muted-foreground">No steps yet.</p>
+          <p>No steps yet.</p>
         )}
       </section>
     </div>
     {recipe.notes && (
-      <section class="mt-12 flex max-w-prose flex-col gap-3 border-t pt-8">
-        <h2 class="font-semibold">Notes</h2>
-        <p class="text-lg whitespace-pre-line">{recipe.notes}</p>
+      <section class="mt-10 border-t pt-8">
+        <h2 class="type-display mb-4 text-[2.125rem]">Notes</h2>
+        <p class="type-book max-w-prose text-[1.3rem] whitespace-pre-line">
+          {recipe.notes}
+        </p>
       </section>
     )}
   </article>

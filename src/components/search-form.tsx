@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react"
 import { Label } from "@/components/ui/label"
 import {
   SidebarGroup,
@@ -7,12 +8,18 @@ import {
 import { IconSearch } from "@tabler/icons-react"
 
 export function SearchForm({
+  focused,
   value,
   onValueChange,
 }: {
+  focused: boolean
   value: string
   onValueChange: (value: string) => void
 }) {
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (focused) input.current?.focus({ preventScroll: true })
+  }, [focused])
   return (
     <form role="search" onSubmit={(event) => event.preventDefault()}>
       <SidebarGroup className="py-0">
@@ -21,6 +28,7 @@ export function SearchForm({
             Search
           </Label>
           <SidebarInput
+            ref={input}
             id="search"
             type="search"
             placeholder="Search recipes..."

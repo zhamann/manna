@@ -21,6 +21,7 @@ import {
   type LibraryErrorCode,
 } from "@/server/library"
 import { RECIPE_LIMITS } from "@/server/limits"
+import { ILLUSTRATION_CHOICES } from "@/lib/illustrations"
 import { HUES } from "@/lib/hues"
 
 const libraryErrors: Record<
@@ -122,6 +123,7 @@ const webAddress = z.url({
 
 const recipe = z.object({
   sectionId: idField,
+  illustration: z.enum(ILLUSTRATION_CHOICES).optional(),
   title: text(RECIPE_LIMITS.title).min(1, "Enter a title."),
   description: text(RECIPE_LIMITS.description),
   servings: text(RECIPE_LIMITS.detail),

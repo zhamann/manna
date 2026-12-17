@@ -138,9 +138,9 @@ export function SectionDialog({
   )
 }
 
-export function NewSectionButton() {
+export function NewSectionButton({ quiet = false }: { quiet?: boolean }) {
   return (
-    <SectionDialog trigger={<Button />}>
+    <SectionDialog trigger={<Button variant={quiet ? "ghost" : "default"} />}>
       <IconFolderPlus />
       New section
     </SectionDialog>

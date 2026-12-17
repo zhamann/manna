@@ -1,6 +1,6 @@
 # Manna
 
-Manna is a simple, fast, self-hosted recipe app. Recipes live in sections shown in a sidebar; each recipe has a lyrics-style cook mode for following steps while cooking. It must work well on phones, tablets, and desktops.
+Manna is a simple, fast, self-hosted recipe app. The cookbook lists recipes by section. Search opens the sidebar. Cook mode shows one step at a time. It must work well on phones, tablets, and desktops.
 
 ## Stack
 
@@ -35,10 +35,10 @@ Manna is a simple, fast, self-hosted recipe app. Recipes live in sections shown 
 - Never edit files in `src/components/ui/` or `src/hooks/use-mobile.ts`; they must stay updatable through the CLI, so lint and `bun fmt` skip them.
 - App components compose shadcn components. Their own classes are limited to layout, spacing, and text size; no hand-built controls, menus, dialogs, or one-off colors.
 - Theme changes belong in `src/styles/global.css` as tokens.
-- Every section has a hue (`src/lib/hues.ts`), and orange is Manna's own, used where no section applies. Set `data-hue` on an element and the theme tokens inside it (`primary`, `secondary`, `sidebar`, `swatch`, …) take that hue; pages pass theirs to the layout. Buttons are the hue's deep shade, pale fills (chips, panels, tiles) are `secondary`, and small marks (dots) are `swatch`. Use theme tokens, never raw colors.
-- Everything is set in Instrument Sans. Big display text (page and recipe titles, the wordmark, cook-mode steps) adds the `type-display` utility for its weight, width, and tight tracking.
+- Section hues in `src/lib/hues.ts` are markers in the sidebar and section editor. Use `data-hue` and `swatch` for markers. The cookbook uses the same theme tokens across sections.
+- DM Sans is the interface font. Use `type-display` for titles, the wordmark and cook-mode steps, and `type-book` for recipe text. Both use EB Garamond.
 - The logo is `src/components/manna-mark.tsx`, mirrored in `public/favicon.svg` and the home-screen icon `src/assets/apple-touch-icon.svg` (rendered to `public/apple-touch-icon.png`; the command is in the file); keep them in sync.
-- iOS paints the status bar of the home-screen app in the background color of a sticky or fixed bar at the top of the page, and blurs the top of the page when there is none. Every page's top bar stays sticky with a solid background color, and the gradient under it starts from that color.
+- iOS paints the status bar of the home-screen app in the background color of a sticky or fixed bar at the top of the page, and blurs the top of the page when there is none. Every page's top bar stays sticky with a solid background color.
 - Mutations are Astro Actions in `src/actions/`; they validate input with `astro/zod` and map `LibraryError` codes to user-facing messages. After a successful mutation the client reloads or navigates, so pages always render from the database.
 - Every screen must work at phone, tablet, and desktop widths.
 

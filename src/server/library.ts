@@ -5,6 +5,10 @@ import { z } from "astro/zod"
 
 import { APP_HUE, hueAt, isHue, nextHue, type Hue } from "@/lib/hues"
 
+import {
+  ILLUSTRATION_CHOICES,
+  type IllustrationChoice,
+} from "@/lib/illustrations"
 import { transaction } from "./database"
 import { BACKUP_SIZE_LIMIT } from "./limits"
 
@@ -25,6 +29,7 @@ export interface SectionWithRecipes extends Section {
 export interface RecipeInput {
   sectionId: number
   title: string
+  illustration?: IllustrationChoice
   description: string
   servings: string
   prepTime: string
@@ -158,6 +163,7 @@ const recipeRow = z.object({
   id: z.number(),
   section_id: z.number(),
   title: z.string(),
+  illustration: z.enum(ILLUSTRATION_CHOICES).nullable(),
   description: z.string(),
   servings: z.string(),
   prep_time: z.string(),
@@ -198,6 +204,7 @@ function fromRow(row: RecipeRow): StoredRecipe {
     id: row.id,
     sectionId: row.section_id,
     title: row.title,
+    ...(row.illustration && { illustration: row.illustration }),
     description: row.description,
     servings: row.servings,
     prepTime: row.prep_time,
@@ -213,6 +220,7 @@ function recipeParams(recipe: RecipeInput) {
   return {
     section_id: recipe.sectionId,
     title: recipe.title,
+    illustration: recipe.illustration ?? null,
     description: recipe.description,
     servings: recipe.servings,
     prep_time: recipe.prepTime,
@@ -249,9 +257,9 @@ function insertRecipe(
 ): number {
   const { lastInsertRowid } = db
     .prepare(
-      `INSERT INTO recipes (id, section_id, title, description, servings,
+      `INSERT INTO recipes (id, section_id, title, illustration, description, servings,
          prep_time, cook_time, source_url, ingredients, steps, notes)
-       VALUES (:id, :section_id, :title, :description, :servings,
+       VALUES (:id, :section_id, :title, :illustration, :description, :servings,
          :prep_time, :cook_time, :source_url, :ingredients, :steps, :notes)`
     )
     .run({ ...recipeParams(recipe), id })
@@ -276,7 +284,7 @@ export function updateRecipe(
       const { changes } = db
         .prepare(
           `UPDATE recipes SET section_id = :section_id, title = :title,
-             description = :description, servings = :servings,
+             illustration = :illustration, description = :description, servings = :servings,
              prep_time = :prep_time, cook_time = :cook_time,
              source_url = :source_url, ingredients = :ingredients,
              steps = :steps, notes = :notes
