@@ -1,20 +1,25 @@
 # Manna
 
-Manna is a simple, fast, self-hosted recipe app. Save recipes from a link, organize them into sections, then follow them step by step in cook mode on your phone, tablet, or desktop. It's open source and runs as one Docker container with a SQLite database, so there's no separate database to set up and no account to create.
+Manna is a self-hosted recipe app built for cooking from. Start a recipe and cook mode shows one step at a time in large type, on your phone, tablet, or desktop, and remembers your place. Where Manna can tell which ingredient a step means, it writes the amount into the step ("Stir in ⅓ cup melted butter"), so you aren't scrolling back to the ingredient list in the middle of a recipe. Paste a link to a recipe and Manna fills it in for you to check.
 
-![Banana bread in Manna with ingredients beside the method and quantities in the steps](docs/screenshots/manna.png)
+<p>
+  <img src="docs/screenshots/cook-mode.png" width="23%" alt="Cook mode on a phone showing step 3 of 7 of banana bread in large type, with the amount of each ingredient written into the step">
+  <img src="docs/screenshots/manna.png" width="75%" alt="Banana bread in Manna with ingredients beside the method and quantities in the steps">
+</p>
+
+It's open source and runs as one Docker container with a SQLite database inside, so there's no separate database to set up and no account to create. Your whole library exports as one JSON file.
 
 ## Features
 
+- **Cook mode** shows one step at a time. Tap the step number to jump to another step, or use Previous, Next, the arrow keys or space. Ingredients sit beside the step on wide screens and in a drawer on phones. Each device remembers its place. Tap the sun icon at the top of the screen to keep the screen on while cooking. Tap it again to let the screen sleep. Browsers only allow this over HTTPS or on `localhost`, and Home Screen apps need iOS 18.4 or later.
+- **Inline quantities** appear in the method and in cook mode. Manna looks for a measured ingredient mentioned once in the instructions, like “Stir in the butter.” It skips uncertain matches such as divided ingredients. Matching uses English words and common units, and can miss or misread a reference. The ingredient list, editor and backups keep the original text.
+- **Import from a link** by pasting a recipe page's address on the New recipe page, and Manna fills in the form for you to check before saving. It reads the recipe data most recipe sites publish for search engines (schema.org JSON-LD). Some big sites turn away requests that don't come from a browser, and some only add their recipe once the page's scripts run. Connect [Firecrawl](#importing-through-firecrawl) to import those too, or copy them in by hand.
 - **Cookbook** lists recipes by section. Tap Search to open the sidebar and find a recipe by title or section. On phones, swipe right to open the sidebar and left to close it. Use the menu beside a section to rename it, change its color marker or delete an empty section.
 - **Recent recipes** are at the bottom of the cookbook. If you left cook mode mid-recipe, Resume appears beside the last recipe you opened.
-- **Inline quantities** appear in the method and in cook mode. Manna looks for a measured ingredient mentioned once in the instructions, like “Stir in the butter.” It skips uncertain matches such as divided ingredients. Matching uses English words and common units, and can miss or misread a reference. The ingredient list, editor and backups keep the original text.
 - **Illustrations** come from ten drawings bundled with Manna. Automatic looks for a match in the title first, then the ingredients. When there's no match the page stays text-only. Choose a drawing or select None in the recipe editor.
-- **Recipes** with a description, servings, prep and cook times, a source link, ingredients, steps, and notes. The editor gives each ingredient and step its own row; press Enter for the next ingredient, and paste a whole list to split it into rows.
-- **Import from a link**: paste a recipe page's address on the New recipe page and Manna fills in the form for you to check before saving. It reads the recipe data most recipe sites publish for search engines (schema.org JSON-LD). Some big sites turn away requests that don't come from a browser, and some only add their recipe once the page's scripts run; connect [Firecrawl](#importing-through-firecrawl) to import those too, or copy them in by hand.
-- **Cook mode** shows one step at a time. Tap the step number to jump to another step, or use Previous, Next, the arrow keys or space. Ingredients sit beside the step on wide screens and in a drawer on phones. Each device remembers its place. Tap the sun icon at the top of the screen to keep the screen on while cooking. Tap it again to let the screen sleep. Browsers only allow this over HTTPS or on `localhost`, and Home Screen apps need iOS 18.4 or later.
-- **Light and dark themes**: follow the device, or pick one in Settings. Each device remembers its choice.
-- **Backups** from Settings: export the whole library as JSON, or restore a backup to replace everything (ids are kept, so links keep working). Backups from before sections had colors still restore; their sections take turns through the colors. Backups are limited to 16 MB, thousands of typical recipes; the app refuses a change that would make the library too big to restore.
+- **Recipes** with a description, servings, prep and cook times, a source link, ingredients, steps, and notes. The editor gives each ingredient and step its own row. Press Enter for the next ingredient, or paste a whole list to split it into rows.
+- **Light and dark themes** follow the device, or you can pick one in Settings. Each device remembers its choice.
+- **Backups** are in Settings, where you can export the whole library as JSON or restore a backup to replace everything (ids are kept, so links keep working). Backups from before sections had colors still restore, and their sections take turns through the colors. Backups are limited to 16 MB, which is thousands of typical recipes, and the app refuses a change that would make the library too big to restore.
 
 ## Self-hosting
 
@@ -38,9 +43,9 @@ Importing from a link makes the server fetch the page, so it needs outbound inte
 Manna reads most recipe pages itself. For a page it can't, because the site turned it away, the connection dropped, or the recipe only appears once the page's scripts run, it can ask a [Firecrawl](https://github.com/firecrawl/firecrawl) API to load the page in a browser and then read the recipe from what the browser got. Set `FIRECRAWL_API_URL` to turn this on:
 
 - **[Firecrawl Local](https://github.com/firecrawl/firecrawl/tree/main/apps/local)** keeps everything on your own server. Run `firecrawl-local serve` with Chrome or Chromium installed and set `FIRECRAWL_API_URL=http://localhost:3002`. If it runs in another container, start it with `--host 0.0.0.0 --allowed-host <its hostname> --token <secret>`, and set `FIRECRAWL_API_KEY` to the same secret.
-- **Firecrawl Cloud** needs no setup on your server: set `FIRECRAWL_API_URL=https://api.firecrawl.dev` and `FIRECRAWL_API_KEY` to your API key. The addresses you import then go to Firecrawl.
+- **Firecrawl Cloud** needs no setup on your server, so you only set `FIRECRAWL_API_URL=https://api.firecrawl.dev` and `FIRECRAWL_API_KEY` to your API key. The addresses you import then go to Firecrawl.
 
-Firecrawl applies its own checks to the addresses it connects to; Firecrawl Local refuses private ones unless it's started with `--allow-private`. When Firecrawl can't get the recipe either, Manna shows the error from its own attempt.
+Firecrawl applies its own checks to the addresses it connects to, and Firecrawl Local refuses private ones unless it's started with `--allow-private`. When Firecrawl can't get the recipe either, Manna shows the error from its own attempt.
 
 To use another port, change the host side of the mapping in `docker-compose.yml`, e.g. `"8080:4321"` serves the app on port 8080. To reach the app only through a reverse proxy on the same machine, bind it to loopback with `"127.0.0.1:4321:4321"`.
 
@@ -95,7 +100,7 @@ node ./dist/server/entry.mjs
 | ------------------- | ----------- | --------------------------------------------------------------------------------------------------- |
 | `DATA_DIR`          | `./data`    | Folder holding the SQLite database                                                                  |
 | `PORT`              | `4321`      | Port the production server listens on                                                               |
-| `HOST`              | `localhost` | Interface to bind; use `0.0.0.0` to expose it                                                       |
+| `HOST`              | `localhost` | Interface to bind, or `0.0.0.0` to expose it                                                        |
 | `FIRECRAWL_API_URL` | none        | Firecrawl API to [import through](#importing-through-firecrawl) when Manna can't read a page itself |
 | `FIRECRAWL_API_KEY` | none        | Bearer token or API key for that Firecrawl API                                                      |
 
@@ -110,7 +115,7 @@ git push origin v1.2.3
 
 The release workflow runs the CI checks, confirms the tag matches `package.json`, and publishes `ghcr.io/zhamann/manna` as `1.2.3`, `1.2`, and `latest`. A prerelease tag like `v1.3.0-rc.1` is published only under its own version, so `latest` stays on the newest stable release. Once the image is up, it publishes a GitHub release, "Manna v1.2.3", listing the pull requests merged since the last one; prereleases are marked as such.
 
-GitHub creates the package as private on the first release; make it public in the package settings so `docker compose pull` works without signing in.
+GitHub creates the package as private on the first release, so make it public in the package settings to let `docker compose pull` work without signing in.
 
 ## Author
 
