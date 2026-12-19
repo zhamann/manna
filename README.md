@@ -31,7 +31,7 @@ On an iPhone or iPad, open the app in Safari and choose **Share → Add to Home 
 
 The app has no accounts, so keep it on a private network or behind a reverse proxy that handles authentication. Serve it over HTTPS if you want cook mode to keep the screen awake.
 
-Importing from a link makes the server fetch the page, so it needs outbound internet access. It only connects to public addresses: it refuses `localhost`, private networks, and link-local addresses such as cloud metadata services, including through redirects and DNS. That also means it can't import from another app on your own network.
+Importing from a link makes the server fetch the page, so it needs outbound internet access. It only connects to public addresses, so it refuses `localhost`, private networks, and link-local addresses such as cloud metadata services, including through redirects and DNS. That also means it can't import from another app on your own network.
 
 ### Importing through Firecrawl
 
@@ -63,7 +63,7 @@ docker compose pull
 docker compose up -d
 ```
 
-The new container uses the same volume and applies any database migrations when it starts. Export a backup before upgrading: migrations only move forward, so going back to an older version means starting it with an empty volume and restoring that backup.
+The new container uses the same volume and applies any database migrations when it starts. Export a backup before upgrading, because migrations only move forward. Going back to an older version means starting it with an empty volume and restoring that backup.
 
 ## How it compares
 
@@ -111,6 +111,10 @@ git push origin v1.2.3
 The release workflow runs the CI checks, confirms the tag matches `package.json`, and publishes `ghcr.io/zhamann/manna` as `1.2.3`, `1.2`, and `latest`. A prerelease tag like `v1.3.0-rc.1` is published only under its own version, so `latest` stays on the newest stable release. Once the image is up, it publishes a GitHub release, "Manna v1.2.3", listing the pull requests merged since the last one; prereleases are marked as such.
 
 GitHub creates the package as private on the first release; make it public in the package settings so `docker compose pull` works without signing in.
+
+## Author
+
+Built by [Zac Hamann](https://zhamann.com), with a [write-up](https://zhamann.com/projects/manna/) of how it's built. Zac also makes [jethro](https://github.com/zhamann/jethro), which is cron for AI agents, [yehi](https://github.com/zhamann/yehi), which renders video from JSON on the GPU, and [beka](https://github.com/zhamann/beka), which keeps household finances for an AI agent.
 
 ## License
 
