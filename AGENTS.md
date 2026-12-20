@@ -12,7 +12,7 @@ Manna is a simple, fast, self-hosted recipe app. The cookbook lists recipes by s
 
 - Scripts are the standard set: `dev`, `build`, `preview`, `verify`, `lint`, `format`, `typecheck`, `test`. Always use `bun run <script>`: bare `bun test` and `bun build` are Bun's own tools.
 - After a change, run `bun run verify` whole and read all of its output: not its parts, and not piped through `grep` or `tail`. It runs every check CI runs. `bun fmt` fixes formatting. Commits lint staged files; pushes run `verify` again.
-- `bun run lint` (Bun's canary in `tools/lint`, rules in `bunfig.toml`) is the only linter. Don't add another. Its type-aware rules need the types `bunx astro sync` generates.
+- `bun run lint` (rules in `bunfig.toml`) is the only linter. Don't add another. Its type-aware rules need the types `bunx astro sync` generates.
 - `bun fmt` hands `.astro` files to Prettier, so Prettier and its Astro and Tailwind plugins stay installed.
 
 ## Code
