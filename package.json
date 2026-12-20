@@ -10,7 +10,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "lint": "tools/lint/node_modules/.bin/bun lint",
+    "lint": "bun lint",
     "format": "bun fmt",
     "format:check": "bun fmt --check",
     "typecheck": "astro check --noSync",
@@ -50,13 +50,10 @@
     "vitest": "^5.1.2"
   },
   "license": "AGPL-3.0-only",
-  "packageManager": "bun@1.4.5",
+  "packageManager": "bun@1.5.0",
   "trustedDependencies": [
     "bun",
     "esbuild",
     "sharp"
-  ],
-  "workspaces": [
-    "tools/lint"
   ]
 }
