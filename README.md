@@ -78,7 +78,7 @@ Manna leaves all of that out. It keeps your recipes, finds them quickly, and get
 
 ## Development
 
-Requires Node 26 and Bun 1.4.
+Requires Node 26 and Bun 1.5.
 
 ```bash
 bun install
