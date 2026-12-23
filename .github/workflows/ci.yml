@@ -16,7 +16,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,15 +33,6 @@ jobs:
       - run: bun run check:lockfile
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bun run verify
-      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: bun run build
-
-  docker:
-    if: github.ref_type != 'tag'
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: docker build --output type=cacheonly .
+      - name: Check that the image builds
+        if: ${{ !cancelled() && github.ref_type != 'tag' }}
+        run: docker build --output type=cacheonly .
