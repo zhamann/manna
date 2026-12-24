@@ -119,7 +119,7 @@ GitHub creates the package as private on the first release, so make it public in
 
 ## Author
 
-Built by [Zac Hamann](https://zhamann.com), with a [write-up](https://zhamann.com/projects/manna/) of how it's built. Zac also makes [jethro](https://github.com/zhamann/jethro), which is cron for AI agents, [yehi](https://github.com/zhamann/yehi), which renders video from JSON on the GPU, and [beka](https://github.com/zhamann/beka), which keeps household finances for an AI agent.
+Built by [Zac Hamann](https://zhamann.com), with a [write-up](https://zhamann.com/projects/manna/) of how it's built. Zac also makes [jethro](https://github.com/zhamann/jethro), which is cron for AI agents, [goshen](https://github.com/zhamann/goshen), which deploys web apps to your own server, [yehi](https://github.com/zhamann/yehi), which renders video from JSON on the GPU, and [beka](https://github.com/zhamann/beka), which keeps household finances for an AI agent.
 
 ## License
 
