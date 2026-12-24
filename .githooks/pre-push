@@ -5,4 +5,5 @@ while read -r _ local_sha _; do
 done
 [ -n "$pushes_commits" ] || exit 0
 
+unset GIT_DIR
 bun ci && bun run check:lockfile && bun run verify
