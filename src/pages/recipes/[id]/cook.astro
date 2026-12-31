@@ -15,7 +15,7 @@ recordView(getDatabase(), recipe.id)
 const { title, ingredients, steps } = recipe
 ---
 
-<Layout title={title} hue={recipe.sectionColor}>
+<Layout title={title}>
   <CookMode
     client:only="react"
     id={recipe.id}

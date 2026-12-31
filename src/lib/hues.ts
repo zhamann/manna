@@ -28,10 +28,6 @@ export function isHue(value: unknown): value is Hue {
   return HUES.some((hue) => hue === value)
 }
 
-export function hueAt(index: number): Hue {
-  return HUES[index % HUES.length] ?? APP_HUE
-}
-
 export function nextHue(used: Iterable<Hue>): Hue {
   const counts = new Map<Hue, number>(HUES.map((hue) => [hue, 0]))
   for (const hue of used) counts.set(hue, (counts.get(hue) ?? 0) + 1)

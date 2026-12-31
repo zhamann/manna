@@ -6,7 +6,7 @@ import { BlockList, isIP } from "node:net"
 import type { Readable } from "node:stream"
 import zlib from "node:zlib"
 
-import { ImportError } from "./errors"
+import { Failure } from "@/server/failure"
 
 export const PAGE_SIZE_LIMIT = 5 * 1024 * 1024
 const TIMEOUT_MS = 10_000
@@ -87,19 +87,19 @@ export async function fetchPage(
 
     if (status >= 300 && status < 400 && location) {
       response.destroy()
-      if (redirects === MAX_REDIRECTS) throw new ImportError("unreachable")
+      if (redirects === MAX_REDIRECTS) throw new Failure("unreachable")
       return follow(new URL(location, target), redirects + 1)
     }
     if (status < 200 || status >= 300) {
       response.destroy()
       const refused = status === 401 || status === 403 || status === 429
-      throw new ImportError(refused ? "refused" : "unreachable")
+      throw new Failure(refused ? "refused" : "unreachable")
     }
 
     const type = response.headers["content-type"] ?? "text/html"
     if (!/^\s*(text\/html|application\/xhtml\+xml)\b/i.test(type)) {
       response.destroy()
-      throw new ImportError("not-a-page")
+      throw new Failure("not-a-page")
     }
     return decode(await readBody(response), charset(type))
   }
@@ -117,12 +117,12 @@ function get(
   signal: AbortSignal
 ): Promise<IncomingMessage> {
   if (url.protocol !== "http:" && url.protocol !== "https:") {
-    return Promise.reject(new ImportError("unreachable"))
+    return Promise.reject(new Failure("unreachable"))
   }
   // WARNING: Node skips the lookup for an IP address in the URL, so check it here.
   const host = url.hostname.replace(/^\[(.*)\]$/, "$1")
   if (isIP(host) && !isAllowed(host)) {
-    return Promise.reject(new ImportError("blocked-address"))
+    return Promise.reject(new Failure("blocked-address"))
   }
 
   function guardedLookup(
@@ -135,7 +135,7 @@ function get(
       const allowed = addresses.filter(({ address }) => isAllowed(address))
       const [first] = allowed
       if (!first) {
-        return callback(new ImportError("blocked-address"), "")
+        return callback(new Failure("blocked-address"), "")
       }
       if (options.all) return callback(null, allowed)
       callback(null, first.address, first.family)
@@ -159,9 +159,7 @@ function get(
         resolve
       )
       .on("error", (error) =>
-        reject(
-          error instanceof ImportError ? error : new ImportError("unreachable")
-        )
+        reject(error instanceof Failure ? error : new Failure("unreachable"))
       )
   })
 }
@@ -169,7 +167,7 @@ function get(
 async function readBody(response: IncomingMessage): Promise<Buffer> {
   if (Number(response.headers["content-length"]) > PAGE_SIZE_LIMIT) {
     response.destroy()
-    throw new ImportError("too-large")
+    throw new Failure("too-large")
   }
 
   const encoding = response.headers["content-encoding"]?.trim().toLowerCase()
@@ -187,11 +185,11 @@ async function readBody(response: IncomingMessage): Promise<Buffer> {
   try {
     for await (const chunk of body as AsyncIterable<Buffer>) {
       size += chunk.length
-      if (size > PAGE_SIZE_LIMIT) throw new ImportError("too-large")
+      if (size > PAGE_SIZE_LIMIT) throw new Failure("too-large")
       chunks.push(chunk)
     }
   } catch (error) {
-    throw error instanceof ImportError ? error : new ImportError("unreachable")
+    throw error instanceof Failure ? error : new Failure("unreachable")
   } finally {
     response.destroy()
     body.destroy()

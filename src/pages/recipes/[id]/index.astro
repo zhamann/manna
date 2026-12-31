@@ -26,11 +26,7 @@ const facts = [
 ].filter((fact) => fact.value)
 ---
 
-<AppLayout
-  title={recipe.title}
-  hue={recipe.sectionColor}
-  activeRecipeId={recipe.id}
->
+<AppLayout title={recipe.title} activeRecipeId={recipe.id}>
   <a
     slot="actions"
     href={`/recipes/${recipe.id}/edit`}

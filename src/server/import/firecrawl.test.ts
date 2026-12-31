@@ -129,7 +129,7 @@ describe("importRecipe with Firecrawl", () => {
         ...allowLocal,
         firecrawl: { apiUrl: firecrawlBase },
       })
-    ).rejects.toMatchObject({ code: "refused" })
+    ).rejects.toMatchObject({ reason: "refused" })
   })
 
   it("reports Manna's own error when Firecrawl can't be reached", async () => {
@@ -138,17 +138,17 @@ describe("importRecipe with Firecrawl", () => {
         ...allowLocal,
         firecrawl: { apiUrl: "http://127.0.0.1:1" },
       })
-    ).rejects.toMatchObject({ code: "refused" })
+    ).rejects.toMatchObject({ reason: "refused" })
   })
 
   it("doesn't ask Firecrawl about failures a browser wouldn't fix", async () => {
     const options = { firecrawl: { apiUrl: firecrawlBase } }
     await expect(
       importRecipe(`${siteBase}/forbidden`, options)
-    ).rejects.toMatchObject({ code: "blocked-address" })
+    ).rejects.toMatchObject({ reason: "blocked-address" })
     await expect(
       importRecipe(`${siteBase}/image`, { ...allowLocal, ...options })
-    ).rejects.toMatchObject({ code: "not-a-page" })
+    ).rejects.toMatchObject({ reason: "not-a-page" })
     expect(requests).toHaveLength(0)
   })
 })
@@ -159,7 +159,7 @@ describe("fetchRenderedPage", () => {
     [404, "unreachable"],
   ] as const)(
     "passes on a %i the site answered Firecrawl with as %s",
-    async (statusCode, code) => {
+    async (statusCode, reason) => {
       reply = () => ({
         json: {
           success: true,
@@ -168,7 +168,7 @@ describe("fetchRenderedPage", () => {
       })
       await expect(
         fetchRenderedPage("https://example.com/", firecrawlAtTestServer())
-      ).rejects.toMatchObject({ code })
+      ).rejects.toMatchObject({ reason })
     }
   )
 
@@ -178,7 +178,7 @@ describe("fetchRenderedPage", () => {
     })
     await expect(
       fetchRenderedPage("https://example.com/", firecrawlAtTestServer())
-    ).rejects.toMatchObject({ code: "not-a-page" })
+    ).rejects.toMatchObject({ reason: "not-a-page" })
 
     reply = () => ({
       json: {
@@ -188,7 +188,7 @@ describe("fetchRenderedPage", () => {
     })
     await expect(
       fetchRenderedPage("https://example.com/", firecrawlAtTestServer())
-    ).rejects.toMatchObject({ code: "too-large" })
+    ).rejects.toMatchObject({ reason: "too-large" })
   })
 })
 
