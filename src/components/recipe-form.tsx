@@ -1,12 +1,12 @@
 import { IconInfoCircle } from "@tabler/icons-react"
-import { actions, isInputError } from "astro:actions"
-import { useRef, useState, useTransition } from "react"
+import { actions } from "astro:actions"
+import { cn } from "cn"
+import { Fragment, useState } from "react"
 
 import { DeleteRecipeDialog } from "@/components/delete-recipe-dialog"
 import { ImportRecipeDialog } from "@/components/import-recipe-dialog"
-import { ListField, toRows } from "@/components/list-field"
-import { cn } from "cn"
-
+import { ListField } from "@/components/list-field"
+import { TextField } from "@/components/text-field"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
@@ -15,105 +15,110 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
-import { Textarea } from "@/components/ui/textarea"
-import type { ImportedRecipe } from "@/server/import"
-import type { Recipe, Section } from "@/server/library"
+import { useAction } from "@/components/use-action"
+import { capitalize } from "@/lib/capitalize"
+import { formText, formTexts } from "@/lib/form"
 import { ILLUSTRATION_CHOICES } from "@/lib/illustrations"
-import { textField } from "@/lib/form"
+import type { ImportedRecipe } from "@/server/import"
+import type { Recipe, RecipeInput, Section } from "@/server/library"
 
-type Errors = Record<string, string[] | undefined>
+type Target =
+  { kind: "new"; sectionId: number } | { kind: "edit"; recipe: Recipe }
+
+const BLANK: ImportedRecipe = {
+  title: "",
+  description: "",
+  servings: "",
+  prepTime: "",
+  cookTime: "",
+  sourceUrl: "",
+  ingredients: [""],
+  steps: [""],
+}
+
+const orBlankRow = (texts: string[]) => (texts.length > 0 ? texts : [""])
+
+function readForm(element: HTMLFormElement): RecipeInput {
+  const form = new FormData(element)
+  const illustration = formText(form, "illustration")
+  return {
+    sectionId: Number(formText(form, "sectionId")),
+    title: formText(form, "title"),
+    illustration: ILLUSTRATION_CHOICES.find((name) => name === illustration),
+    description: formText(form, "description"),
+    servings: formText(form, "servings"),
+    prepTime: formText(form, "prepTime"),
+    cookTime: formText(form, "cookTime"),
+    sourceUrl: formText(form, "sourceUrl"),
+    ingredients: formTexts(form, "ingredients"),
+    steps: formTexts(form, "steps"),
+    notes: formText(form, "notes"),
+  }
+}
+
+const save = async (target: Target, input: RecipeInput) => {
+  if (target.kind === "new") return actions.createRecipe(input)
+  const { id } = target.recipe
+  const { error } = await actions.updateRecipe({ ...input, id })
+  return error ? { data: undefined, error } : { data: { id }, error }
+}
 
 export function RecipeForm({
   sections,
-  recipe,
-  sectionId,
+  target,
 }: {
   sections: Section[]
-  recipe?: Recipe
-  sectionId?: number
+  target: Target
 }) {
-  const [ingredients, setIngredients] = useState(() =>
-    toRows(recipe?.ingredients ?? [""])
+  const saved = target.kind === "edit" ? target.recipe : undefined
+  const [start, setStart] = useState({ imports: 0, recipe: saved ?? BLANK })
+  const { run, pending, clear, message, fieldError } = useAction(
+    (input: RecipeInput) => save(target, input),
+    ({ id }) => window.location.assign(`/recipes/${id}`)
   )
-  const [steps, setSteps] = useState(() => toRows(recipe?.steps ?? [""]))
-  const [errors, setErrors] = useState<Errors>({})
-  const [importedFrom, setImportedFrom] = useState<string>()
-  const [pending, startTransition] = useTransition()
-  const formRef = useRef<HTMLFormElement>(null)
 
-  function fill({
-    ingredients: importedIngredients,
-    steps: importedSteps,
-    ...fields
-  }: ImportedRecipe) {
-    for (const [name, value] of Object.entries(fields)) {
-      const control = formRef.current?.elements.namedItem(name)
-      if (
-        control instanceof HTMLInputElement ||
-        control instanceof HTMLTextAreaElement
-      ) {
-        control.value = value
-      }
-    }
-    setIngredients(
-      toRows(importedIngredients.length ? importedIngredients : [""])
-    )
-    setSteps(toRows(importedSteps.length ? importedSteps : [""]))
-    setErrors({})
-    setImportedFrom(new URL(fields.sourceUrl).hostname.replace(/^www\./, ""))
+  const text = (
+    name: Exclude<keyof typeof BLANK, "ingredients" | "steps">
+  ) => ({
+    name,
+    defaultValue: start.recipe[name],
+    error: fieldError(name),
+  })
+
+  function fill(recipe: ImportedRecipe) {
+    clear()
+    setStart(({ imports }) => ({
+      imports: imports + 1,
+      recipe: {
+        ...recipe,
+        ingredients: orBlankRow(recipe.ingredients),
+        steps: orBlankRow(recipe.steps),
+      },
+    }))
   }
 
   function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    const field = (name: string) => textField(form, name)
-    const input = {
-      sectionId: Number(form.get("sectionId")),
-      title: field("title"),
-      illustration: ILLUSTRATION_CHOICES.find(
-        (name) => name === field("illustration")
-      ),
-      description: field("description"),
-      servings: field("servings"),
-      prepTime: field("prepTime"),
-      cookTime: field("cookTime"),
-      sourceUrl: field("sourceUrl"),
-      ingredients: ingredients.map((row) => row.text),
-      steps: steps.map((row) => row.text),
-      notes: field("notes"),
-    }
-
-    startTransition(async () => {
-      const result = recipe
-        ? await actions.updateRecipe({ ...input, id: recipe.id })
-        : await actions.createRecipe(input)
-      if (!result.error) {
-        const id = recipe?.id ?? result.data?.id
-        return window.location.assign(`/recipes/${id}`)
-      }
-      setErrors(
-        isInputError(result.error)
-          ? result.error.fields
-          : { form: [result.error.message] }
-      )
-    })
+    run(readForm(event.currentTarget))
   }
 
-  const error = (name: string) => errors[name]?.[0]
-  const invalid = (name: string) => (error(name) ? true : undefined)
-
   return (
-    <form ref={formRef} onSubmit={submit} noValidate>
+    <form onSubmit={submit} noValidate>
       <FieldGroup>
-        {!recipe && (
+        {target.kind === "new" && (
           <div className="flex flex-col items-start gap-4">
             <ImportRecipeDialog onImport={fill} />
-            {importedFrom && (
+            {start.imports > 0 && (
               <Alert>
                 <IconInfoCircle />
-                <AlertTitle>Imported from {importedFrom}</AlertTitle>
+                <AlertTitle>
+                  Imported from{" "}
+                  {new URL(start.recipe.sourceUrl).hostname.replace(
+                    /^www\./,
+                    ""
+                  )}
+                </AlertTitle>
                 <AlertDescription>
                   Check each field before creating the recipe.
                 </AlertDescription>
@@ -121,25 +126,23 @@ export function RecipeForm({
             )}
           </div>
         )}
-        <Field data-invalid={invalid("title")}>
-          <FieldLabel htmlFor="title">Title</FieldLabel>
-          <Input
-            id="title"
-            name="title"
-            defaultValue={recipe?.title}
-            placeholder="Banana bread"
-            aria-invalid={invalid("title")}
-            required
-          />
-          <FieldError>{error("title")}</FieldError>
-        </Field>
-        <Field data-invalid={invalid("sectionId")}>
+        <TextField
+          key={`title-${start.imports}`}
+          {...text("title")}
+          label="Title"
+          placeholder="Banana bread"
+          required
+        />
+        <Field>
           <FieldLabel htmlFor="sectionId">Section</FieldLabel>
           <NativeSelect
             id="sectionId"
             name="sectionId"
-            aria-invalid={invalid("sectionId")}
-            defaultValue={recipe?.sectionId ?? sectionId}
+            defaultValue={
+              target.kind === "edit"
+                ? target.recipe.sectionId
+                : target.sectionId
+            }
             className="w-full"
           >
             {sections.map((section) => (
@@ -148,124 +151,99 @@ export function RecipeForm({
               </NativeSelectOption>
             ))}
           </NativeSelect>
-          <FieldError>{error("sectionId")}</FieldError>
         </Field>
-        <Field data-invalid={invalid("illustration")}>
+        <Field>
           <FieldLabel htmlFor="illustration">Illustration</FieldLabel>
           <NativeSelect
             id="illustration"
             name="illustration"
-            defaultValue={recipe?.illustration ?? ""}
+            defaultValue={saved?.illustration ?? ""}
             className="w-full"
           >
             <NativeSelectOption value="">Automatic</NativeSelectOption>
             {ILLUSTRATION_CHOICES.map((name) => (
               <NativeSelectOption key={name} value={name}>
-                {name.charAt(0).toUpperCase() + name.slice(1)}
+                {capitalize(name)}
               </NativeSelectOption>
             ))}
           </NativeSelect>
-          <FieldError>{error("illustration")}</FieldError>
         </Field>
-        <Field data-invalid={invalid("description")}>
-          <FieldLabel htmlFor="description">Description</FieldLabel>
-          <Textarea
-            id="description"
-            name="description"
-            aria-invalid={invalid("description")}
-            defaultValue={recipe?.description}
+        <Fragment key={start.imports}>
+          <TextField
+            {...text("description")}
+            label="Description"
             placeholder="A sentence or two about the dish."
+            multiline
           />
-          <FieldError>{error("description")}</FieldError>
-        </Field>
-        <div className="grid gap-7 sm:grid-cols-3 sm:gap-4">
-          <Field data-invalid={invalid("servings")}>
-            <FieldLabel htmlFor="servings">Servings</FieldLabel>
-            <Input
-              id="servings"
-              name="servings"
-              aria-invalid={invalid("servings")}
-              defaultValue={recipe?.servings}
+          <div className="grid gap-7 sm:grid-cols-3 sm:gap-4">
+            <TextField
+              {...text("servings")}
+              label="Servings"
               placeholder="1 loaf"
             />
-            <FieldError>{error("servings")}</FieldError>
-          </Field>
-          <Field data-invalid={invalid("prepTime")}>
-            <FieldLabel htmlFor="prepTime">Prep time</FieldLabel>
-            <Input
-              id="prepTime"
-              name="prepTime"
-              aria-invalid={invalid("prepTime")}
-              defaultValue={recipe?.prepTime}
+            <TextField
+              {...text("prepTime")}
+              label="Prep time"
               placeholder="15 min"
             />
-            <FieldError>{error("prepTime")}</FieldError>
-          </Field>
-          <Field data-invalid={invalid("cookTime")}>
-            <FieldLabel htmlFor="cookTime">Cook time</FieldLabel>
-            <Input
-              id="cookTime"
-              name="cookTime"
-              aria-invalid={invalid("cookTime")}
-              defaultValue={recipe?.cookTime}
+            <TextField
+              {...text("cookTime")}
+              label="Cook time"
               placeholder="1 hr"
             />
-            <FieldError>{error("cookTime")}</FieldError>
-          </Field>
-        </div>
-        <Field data-invalid={invalid("sourceUrl")}>
-          <FieldLabel htmlFor="sourceUrl">Source</FieldLabel>
-          <Input
-            id="sourceUrl"
-            name="sourceUrl"
+          </div>
+          <TextField
+            {...text("sourceUrl")}
+            label="Source"
             type="url"
             inputMode="url"
-            defaultValue={recipe?.sourceUrl}
             placeholder="https://example.com/banana-bread"
-            aria-invalid={invalid("sourceUrl")}
           />
-          <FieldError>{error("sourceUrl")}</FieldError>
-        </Field>
-        <ListField
-          legend="Ingredients"
-          itemLabel="Ingredient"
-          rows={ingredients}
-          onRowsChange={setIngredients}
-          placeholder="2 cups flour"
-          error={error("ingredients")}
-        />
-        <ListField
-          legend="Steps"
-          itemLabel="Step"
-          rows={steps}
-          onRowsChange={setSteps}
-          placeholder="Preheat the oven to 350°F."
-          error={error("steps")}
+          <ListField
+            name="ingredients"
+            legend="Ingredients"
+            itemLabel="Ingredient"
+            defaultTexts={start.recipe.ingredients}
+            placeholder="2 cups flour"
+            error={fieldError("ingredients")}
+          />
+          <ListField
+            name="steps"
+            legend="Steps"
+            itemLabel="Step"
+            defaultTexts={start.recipe.steps}
+            placeholder="Preheat the oven to 350°F."
+            error={fieldError("steps")}
+            multiline
+          />
+        </Fragment>
+        <TextField
+          name="notes"
+          defaultValue={saved?.notes}
+          error={fieldError("notes")}
+          label="Notes"
+          placeholder="Substitutions, storage, what to try next time."
           multiline
         />
-        <Field data-invalid={invalid("notes")}>
-          <FieldLabel htmlFor="notes">Notes</FieldLabel>
-          <Textarea
-            id="notes"
-            name="notes"
-            aria-invalid={invalid("notes")}
-            defaultValue={recipe?.notes}
-            placeholder="Substitutions, storage, what to try next time."
-          />
-          <FieldError>{error("notes")}</FieldError>
-        </Field>
-        <FieldError>{error("form")}</FieldError>
+        <FieldError>{message}</FieldError>
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
-          {recipe && <DeleteRecipeDialog id={recipe.id} title={recipe.title} />}
+          {target.kind === "edit" && (
+            <DeleteRecipeDialog
+              id={target.recipe.id}
+              title={target.recipe.title}
+            />
+          )}
           <div className="flex flex-col-reverse gap-2 sm:ml-auto sm:flex-row">
             <a
-              href={recipe ? `/recipes/${recipe.id}` : "/"}
+              href={
+                target.kind === "edit" ? `/recipes/${target.recipe.id}` : "/"
+              }
               className={cn(buttonVariants({ variant: "outline" }))}
             >
               Cancel
             </a>
             <Button type="submit" disabled={pending}>
-              {recipe ? "Save changes" : "Create recipe"}
+              {target.kind === "edit" ? "Save changes" : "Create recipe"}
             </Button>
           </div>
         </div>

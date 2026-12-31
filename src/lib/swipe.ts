@@ -3,7 +3,7 @@ export interface Point {
   y: number
 }
 
-export const SWIPE_SLOP = 10
+const SWIPE_SLOP = 10
 
 export const SWIPE_DISTANCE = 48
 

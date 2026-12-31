@@ -1,7 +1,7 @@
 ---
 import { IconPlus, IconSettings } from "@tabler/icons-react"
 import { cn } from "cn"
-import { CookProgress } from "@/components/cook-progress"
+import { ResumeCooking } from "@/components/cook-progress"
 import { RecentRecipes } from "@/components/recent-recipes"
 import { NewSectionButton } from "@/components/section-dialog"
 import { buttonVariants } from "@/components/ui/button"
@@ -64,9 +64,8 @@ const [last] = viewed
                     {recipe.title}
                   </a>
                   {recipe.id === last?.id && (
-                    <CookProgress
+                    <ResumeCooking
                       client:load
-                      compact
                       recipeId={last.id}
                       stepCount={last.stepCount}
                     />
@@ -87,7 +86,7 @@ const [last] = viewed
         ))}
       </div>
       <div class="mt-10 flex flex-wrap gap-3 border-t pt-5">
-        <NewSectionButton client:load quiet />
+        <NewSectionButton client:load variant="ghost" />
         <RecentRecipes client:load title="Recently viewed" recipes={viewed} />
         <RecentRecipes client:load title="Recently added" recipes={added} />
       </div>

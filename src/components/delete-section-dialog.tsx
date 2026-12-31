@@ -1,9 +1,8 @@
 import { actions } from "astro:actions"
-import { useState, useTransition } from "react"
 
+import { ConfirmContent } from "@/components/confirm-content"
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -11,7 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { FieldError } from "@/components/ui/field"
+import { useAction } from "@/components/use-action"
 import type { Section } from "@/server/library"
 
 export function DeleteSectionDialog({
@@ -25,62 +24,43 @@ export function DeleteSectionDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  const [error, setError] = useState<string>()
-  const [pending, startTransition] = useTransition()
-
-  function remove() {
-    startTransition(async () => {
-      const result = await actions.deleteSection({ id: section.id })
-      if (!result.error) return window.location.reload()
-      setError(result.error.message)
-    })
-  }
+  const remove = useAction(actions.deleteSection, () =>
+    window.location.reload()
+  )
 
   return (
     <AlertDialog
       open={open}
       onOpenChange={(nextOpen) => {
-        if (!nextOpen) setError(undefined)
+        remove.clear()
         onOpenChange(nextOpen)
       }}
     >
-      <AlertDialogContent>
-        {recipeCount > 0 ? (
-          <>
-            <AlertDialogHeader>
-              <AlertDialogTitle>“{section.name}” isn’t empty</AlertDialogTitle>
-              <AlertDialogDescription>
-                It still has {recipeCount}{" "}
-                {recipeCount === 1 ? "recipe" : "recipes"}. Move or delete them
-                before deleting the section.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>OK</AlertDialogCancel>
-            </AlertDialogFooter>
-          </>
-        ) : (
-          <>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Delete “{section.name}”?</AlertDialogTitle>
-              <AlertDialogDescription>
-                The section is empty, so no recipes are affected.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <FieldError>{error}</FieldError>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                variant="destructive"
-                disabled={pending}
-                onClick={remove}
-              >
-                Delete
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </>
-        )}
-      </AlertDialogContent>
+      {recipeCount > 0 ? (
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>“{section.name}” isn’t empty</AlertDialogTitle>
+            <AlertDialogDescription>
+              It still has {recipeCount}{" "}
+              {recipeCount === 1 ? "recipe" : "recipes"}. Move or delete them
+              before deleting the section.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>OK</AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      ) : (
+        <ConfirmContent
+          title={`Delete “${section.name}”?`}
+          confirm="Delete"
+          pending={remove.pending}
+          error={remove.message}
+          onConfirm={() => remove.run({ id: section.id })}
+        >
+          The section is empty, so no recipes are affected.
+        </ConfirmContent>
+      )}
     </AlertDialog>
   )
 }

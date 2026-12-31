@@ -8,7 +8,7 @@ import {
   IconX,
 } from "@tabler/icons-react"
 import { cn } from "cn"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { Engraving } from "@/components/engraving"
@@ -33,6 +33,15 @@ import {
 } from "@/lib/wake-lock"
 import { useIsMobile } from "@/hooks/use-mobile"
 
+type View =
+  { kind: "step"; parts: StepPart[] } | { kind: "done" } | { kind: "empty" }
+
+function viewAt(steps: StepPart[][], current: number): View {
+  const parts = steps[current]
+  if (parts) return { kind: "step", parts }
+  return { kind: steps.length > 0 ? "done" : "empty" }
+}
+
 export function CookMode({
   id,
   title,
@@ -47,48 +56,17 @@ export function CookMode({
   illustration?: Illustration
 }) {
   const [current, setCurrent] = useState(() => savedStep(id, steps.length) ?? 0)
-  const keepAwake = useKeepAwake()
-  const isMobile = useIsMobile()
-  const step = steps[current]
+  const view = viewAt(steps, current)
+  const cooking = view.kind === "step"
   const href = `/recipes/${id}`
-  const ingredientList = (
-    <ul className="divide-y type-book text-xl">
-      {numbered(ingredients).map(({ text: ingredient, number }) => (
-        <li key={number} className="py-3">
-          {ingredient}
-        </li>
-      ))}
-    </ul>
-  )
 
-  useEffect(() => saveStep(id, step ? current : undefined), [id, step, current])
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (
-        event.altKey ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.defaultPrevented ||
-        document.querySelector('[role="dialog"]')
-      )
-        return
-      if (
-        event.key === " " &&
-        event.target instanceof Element &&
-        event.target.closest("button,a")
-      )
-        return
-      if (["ArrowDown", "ArrowRight", "PageDown", " "].includes(event.key)) {
-        event.preventDefault()
-        setCurrent((value) => Math.min(value + 1, steps.length))
-      } else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(event.key)) {
-        event.preventDefault()
-        setCurrent((value) => Math.max(0, value - 1))
-      }
-    }
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
-  }, [steps.length])
+  useEffect(
+    () => saveStep(id, cooking ? current : undefined),
+    [id, cooking, current]
+  )
+  useStepKeys((move) =>
+    setCurrent((step) => Math.min(Math.max(step + move, 0), steps.length))
+  )
 
   return (
     <div className="mx-auto flex h-dvh max-w-6xl flex-col px-5 md:px-10">
@@ -101,26 +79,8 @@ export function CookMode({
           <IconX className="size-5" />
         </a>
         <h1 className="truncate type-display text-2xl md:text-3xl">{title}</h1>
-        {keepAwake.supported ? (
-          <Button
-            variant="ghost"
-            size="icon-lg"
-            aria-label="Keep awake"
-            aria-pressed={keepAwake.on}
-            onClick={async () => {
-              const on = await keepAwake.set(!keepAwake.on)
-              if (!isMobile) return
-              if (on) toast.success("The screen will stay on while you cook")
-              else if (!keepAwake.on) toast.error("Couldn’t keep the screen on")
-              else toast("The screen can turn off again")
-            }}
-          >
-            {keepAwake.on ? (
-              <IconSun className="size-5" />
-            ) : (
-              <IconSunOff className="size-5" />
-            )}
-          </Button>
+        {canKeepScreenAwake() ? (
+          <KeepAwakeButton />
         ) : (
           <span className="size-10" />
         )}
@@ -128,90 +88,33 @@ export function CookMode({
       <div className="flex min-h-0 flex-1 items-center gap-12">
         <main key={current} className="h-full min-w-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex min-h-full max-w-3xl flex-col items-center justify-center gap-6 py-6 text-center">
-            {step ? (
+            {view.kind === "step" ? (
               <>
                 <Engraving
                   subject={illustration}
                   className="w-32 md:w-44 [@media(max-height:650px)]:hidden"
                 />
-                <Drawer>
-                  <DrawerTrigger
-                    render={
-                      <Button
-                        variant="ghost"
-                        className="type-book text-xl italic"
-                      />
-                    }
-                  >
-                    Step {current + 1} of {steps.length}
-                    <IconChevronDown />
-                  </DrawerTrigger>
-                  <DrawerContent>
-                    <DrawerHeader>
-                      <DrawerTitle>Method</DrawerTitle>
-                    </DrawerHeader>
-                    <ol className="mx-auto w-full max-w-3xl divide-y overflow-y-auto px-6 pb-6">
-                      {numbered(steps).map(({ text: parts, number }) => (
-                        <li key={number}>
-                          <DrawerClose
-                            render={
-                              <Button
-                                variant="ghost"
-                                className="h-auto w-full items-start justify-start gap-4 py-3 text-left type-book text-xl font-normal whitespace-normal"
-                                aria-current={
-                                  number === current + 1 ? "step" : undefined
-                                }
-                                onClick={() => setCurrent(number - 1)}
-                              />
-                            }
-                          >
-                            <span className="italic">{number}</span>
-                            <span>
-                              <Instruction parts={parts} />
-                            </span>
-                          </DrawerClose>
-                        </li>
-                      ))}
-                    </ol>
-                  </DrawerContent>
-                </Drawer>
+                <StepsDrawer
+                  steps={steps}
+                  current={current}
+                  onSelect={setCurrent}
+                />
                 <p
                   className="type-display text-[2.15rem] leading-[1.14] text-balance whitespace-pre-line md:text-5xl"
                   aria-live="polite"
                 >
-                  <Instruction parts={step} />
+                  <Instruction parts={view.parts} />
                 </p>
                 {ingredients.length > 0 && (
-                  <Drawer>
-                    <DrawerTrigger
-                      render={
-                        <Button
-                          variant="ghost"
-                          size="lg"
-                          className="mt-3 text-base lg:hidden"
-                        />
-                      }
-                    >
-                      <IconBasket className="size-5" />
-                      Ingredients
-                    </DrawerTrigger>
-                    <DrawerContent>
-                      <DrawerHeader>
-                        <DrawerTitle>Ingredients</DrawerTitle>
-                      </DrawerHeader>
-                      <div className="overflow-y-auto px-6 pb-6">
-                        {ingredientList}
-                      </div>
-                    </DrawerContent>
-                  </Drawer>
+                  <IngredientsDrawer ingredients={ingredients} />
                 )}
               </>
             ) : (
               <>
                 <h2 className="type-display text-5xl">
-                  {steps.length ? "All done" : "No steps yet"}
+                  {view.kind === "done" ? "All done" : "No steps yet"}
                 </h2>
-                {steps.length > 0 ? (
+                {view.kind === "done" ? (
                   <Button variant="ghost" onClick={() => setCurrent(0)}>
                     Start over
                   </Button>
@@ -230,14 +133,14 @@ export function CookMode({
             )}
           </div>
         </main>
-        {step && ingredients.length > 0 && (
+        {cooking && ingredients.length > 0 && (
           <aside className="hidden max-h-full w-72 overflow-y-auto py-6 lg:block">
             <h2 className="mb-3 type-display text-3xl">Ingredients</h2>
-            {ingredientList}
+            <IngredientList ingredients={ingredients} />
           </aside>
         )}
       </div>
-      {steps.length > 0 && (
+      {view.kind !== "empty" && (
         <footer className="flex shrink-0 items-center gap-3 border-t pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           <p className="mr-auto hidden text-sm text-muted-foreground md:block">
             Use the arrow keys to move between steps.
@@ -251,7 +154,7 @@ export function CookMode({
             <IconChevronLeft />
             Previous
           </Button>
-          {step && (
+          {cooking && (
             <Button
               className="h-14 flex-1 text-base md:max-w-44"
               onClick={() => setCurrent(current + 1)}
@@ -271,8 +174,95 @@ export function CookMode({
   )
 }
 
-function useKeepAwake() {
+function StepsDrawer({
+  steps,
+  current,
+  onSelect,
+}: {
+  steps: StepPart[][]
+  current: number
+  onSelect: (step: number) => void
+}) {
+  return (
+    <Drawer>
+      <DrawerTrigger
+        render={<Button variant="ghost" className="type-book text-xl italic" />}
+      >
+        Step {current + 1} of {steps.length}
+        <IconChevronDown />
+      </DrawerTrigger>
+      <DrawerContent>
+        <DrawerHeader>
+          <DrawerTitle>Method</DrawerTitle>
+        </DrawerHeader>
+        <ol className="mx-auto w-full max-w-3xl divide-y overflow-y-auto px-6 pb-6">
+          {numbered(steps).map(({ entry: parts, number }) => (
+            <li key={number}>
+              <DrawerClose
+                render={
+                  <Button
+                    variant="ghost"
+                    className="h-auto w-full items-start justify-start gap-4 py-3 text-left type-book text-xl font-normal whitespace-normal"
+                    aria-current={number === current + 1 ? "step" : undefined}
+                    onClick={() => onSelect(number - 1)}
+                  />
+                }
+              >
+                <span className="italic">{number}</span>
+                <span>
+                  <Instruction parts={parts} />
+                </span>
+              </DrawerClose>
+            </li>
+          ))}
+        </ol>
+      </DrawerContent>
+    </Drawer>
+  )
+}
+
+function IngredientsDrawer({ ingredients }: { ingredients: string[] }) {
+  return (
+    <Drawer>
+      <DrawerTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="lg"
+            className="mt-3 text-base lg:hidden"
+          />
+        }
+      >
+        <IconBasket className="size-5" />
+        Ingredients
+      </DrawerTrigger>
+      <DrawerContent>
+        <DrawerHeader>
+          <DrawerTitle>Ingredients</DrawerTitle>
+        </DrawerHeader>
+        <div className="overflow-y-auto px-6 pb-6">
+          <IngredientList ingredients={ingredients} />
+        </div>
+      </DrawerContent>
+    </Drawer>
+  )
+}
+
+function IngredientList({ ingredients }: { ingredients: string[] }) {
+  return (
+    <ul className="divide-y type-book text-xl">
+      {numbered(ingredients).map(({ entry: ingredient, number }) => (
+        <li key={number} className="py-3">
+          {ingredient}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function KeepAwakeButton() {
   const [on, setOn] = useState(false)
+  const isMobile = useIsMobile()
   const wakeLock = useRef<ScreenWakeLock>(null)
 
   useEffect(() => {
@@ -284,15 +274,70 @@ function useKeepAwake() {
     }
   }, [])
 
-  async function set(keepAwake: boolean): Promise<boolean> {
-    if (keepAwake) return (await wakeLock.current?.enable()) ?? false
-    wakeLock.current?.disable()
-    return false
+  async function turnOn() {
+    const held = await wakeLock.current?.enable()
+    if (!isMobile) return
+    if (held) toast.success("The screen will stay on while you cook")
+    else toast.error("Couldn’t keep the screen on")
   }
 
-  return { supported: canKeepScreenAwake(), on, set }
+  function turnOff() {
+    wakeLock.current?.disable()
+    if (isMobile) toast("The screen can turn off again")
+  }
+
+  return (
+    <Button
+      variant="ghost"
+      size="icon-lg"
+      aria-label="Keep awake"
+      aria-pressed={on}
+      onClick={on ? turnOff : turnOn}
+    >
+      {on ? <IconSun className="size-5" /> : <IconSunOff className="size-5" />}
+    </Button>
+  )
+}
+
+const MOVES = new Map([
+  ["ArrowDown", 1],
+  ["ArrowRight", 1],
+  ["PageDown", 1],
+  [" ", 1],
+  ["ArrowLeft", -1],
+  ["ArrowUp", -1],
+  ["PageUp", -1],
+])
+
+function useStepKeys(onMove: (move: number) => void) {
+  const move = useEffectEvent(onMove)
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const step = MOVES.get(event.key)
+      if (step === undefined || isMeantElsewhere(event)) return
+      event.preventDefault()
+      move(step)
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [])
+}
+
+function isMeantElsewhere(event: KeyboardEvent) {
+  const pressesControl =
+    event.key === " " &&
+    event.target instanceof Element &&
+    event.target.closest("button,a") !== null
+  return (
+    pressesControl ||
+    event.altKey ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.defaultPrevented ||
+    document.querySelector('[role="dialog"]') !== null
+  )
 }
 
 function numbered<T>(entries: T[]) {
-  return entries.map((text, index) => ({ number: index + 1, text }))
+  return entries.map((entry, index) => ({ number: index + 1, entry }))
 }

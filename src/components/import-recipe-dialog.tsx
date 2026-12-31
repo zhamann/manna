@@ -1,7 +1,8 @@
 import { IconWorldDownload } from "@tabler/icons-react"
-import { actions, isInputError } from "astro:actions"
-import { useId, useRef, useState, useTransition } from "react"
+import { actions } from "astro:actions"
+import { useRef, useState } from "react"
 
+import { TextField } from "@/components/text-field"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -13,50 +14,40 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { Field, FieldError, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
+import { useAction } from "@/components/use-action"
+import { formText } from "@/lib/form"
 import type { ImportedRecipe } from "@/server/import"
-import { textField } from "@/lib/form"
 
 export function ImportRecipeDialog({
   onImport,
 }: {
   onImport: (recipe: ImportedRecipe) => void
 }) {
-  const inputId = useId()
   const [open, setOpen] = useState(false)
   const urlInput = useRef<HTMLInputElement>(null)
-  const [error, setError] = useState<string>()
-  const [pending, startTransition] = useTransition()
+  const { run, pending, clear, message, fieldError } = useAction(
+    actions.importRecipe,
+    (recipe) => {
+      changeOpen(false)
+      onImport(recipe)
+    }
+  )
+
+  function changeOpen(nextOpen: boolean) {
+    clear()
+    setOpen(nextOpen)
+  }
 
   function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     // WARNING: React bubbles events through portals; without this the outer form submits.
     event.stopPropagation()
-    const url = textField(new FormData(event.currentTarget), "url")
-
-    startTransition(async () => {
-      const result = await actions.importRecipe({ url })
-      if (result.data) {
-        setOpen(false)
-        return onImport(result.data)
-      }
-      const failure = result.error
-      setError(
-        isInputError(failure) ? failure.fields.url?.[0] : failure.message
-      )
-    })
+    run({ url: formText(new FormData(event.currentTarget), "url") })
   }
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen) setError(undefined)
-        setOpen(nextOpen)
-      }}
-    >
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger render={<Button variant="outline" />}>
         <IconWorldDownload />
         Import from a link
@@ -70,22 +61,18 @@ export function ImportRecipeDialog({
               you to check before saving.
             </DialogDescription>
           </DialogHeader>
-          <Field data-invalid={error ? true : undefined}>
-            <FieldLabel htmlFor={inputId}>Web address</FieldLabel>
-            <Input
-              id={inputId}
-              name="url"
-              type="url"
-              inputMode="url"
-              placeholder="https://example.com/banana-bread"
-              autoComplete="off"
-              aria-invalid={error ? true : undefined}
-              onChange={() => setError(undefined)}
-              required
-              ref={urlInput}
-            />
-            <FieldError>{error}</FieldError>
-          </Field>
+          <TextField
+            ref={urlInput}
+            name="url"
+            label="Web address"
+            type="url"
+            inputMode="url"
+            placeholder="https://example.com/banana-bread"
+            autoComplete="off"
+            required
+            error={fieldError("url") ?? message}
+            onChange={clear}
+          />
           <DialogFooter>
             <DialogClose render={<Button variant="outline" />}>
               Cancel

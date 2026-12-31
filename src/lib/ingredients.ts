@@ -51,32 +51,25 @@ function findIngredients(
   step: string,
   names: ReturnType<typeof ingredientNames>
 ) {
-  const found = []
-  const words = [...step.matchAll(/[\p{L}-]+/gu)]
-  for (let i = 0; i < words.length; i++) {
-    const start = words[i]!.index
-    for (let j = Math.min(i + 4, words.length - 1); j >= i; j--) {
-      const last = words[j]!
-      const end = last.index + last[0].length
-      const text = step.slice(start, end)
-      const key = text.toLowerCase()
-      if (!names.has(key)) continue
-      i = j
-      const ingredient = names.get(key)
-      const usedAsVerb =
-        /^(?:butter|oil|flour|salt)$/.test(key) &&
-        /^\s+(?:a|an|the|your)\b/i.test(step.slice(end))
-      if (ingredient?.amount && !usedAsVerb) {
-        ingredient.mentions++
-        const before = step.slice(0, start).replace(/\bthe $/i, "")
-        if (introduction.test(before) && !qualifier.test(step.slice(end))) {
-          found.push({ start: before.length, end, text, ingredient })
-        }
-      }
-      break
-    }
-  }
-  return found
+  const longestFirst = [...names.keys()].toSorted((a, b) => b.length - a.length)
+  const anyName = new RegExp(
+    `(?<![\\p{L}-])(?:${longestFirst.join("|")})(?![\\p{L}-])`,
+    "giu"
+  )
+  return [...step.matchAll(anyName)].flatMap(({ 0: text, index }) => {
+    const ingredient = names.get(text.toLowerCase())
+    const after = step.slice(index + text.length)
+    const usedAsVerb =
+      /^(?:butter|oil|flour|salt)$/i.test(text) &&
+      /^\s+(?:a|an|the|your)\b/i.test(after)
+    if (!ingredient?.amount || usedAsVerb) return []
+
+    ingredient.mentions++
+    const before = step.slice(0, index).replace(/\bthe $/i, "")
+    if (!introduction.test(before) || qualifier.test(after)) return []
+    const end = index + text.length
+    return [{ start: before.length, end, text, ingredient }]
+  })
 }
 
 export function inlineIngredients(
@@ -84,11 +77,14 @@ export function inlineIngredients(
   steps: string[]
 ): StepPart[][] {
   const names = ingredientNames(ingredients)
-  const matches = steps.map((step) => findIngredients(step, names))
-  return steps.map((step, index) => {
+  const matches = steps.map((step) => ({
+    step,
+    mentions: findIngredients(step, names),
+  }))
+  return matches.map(({ step, mentions }) => {
     const parts: StepPart[] = []
     let start = 0
-    for (const mention of matches[index]!) {
+    for (const mention of mentions) {
       if (mention.ingredient.mentions !== 1) continue
       parts.push(
         { text: step.slice(start, mention.start) },

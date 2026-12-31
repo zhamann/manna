@@ -1,13 +1,8 @@
 import { IconCheck, IconFolderPlus } from "@tabler/icons-react"
-import { actions, isInputError } from "astro:actions"
-import {
-  useId,
-  useRef,
-  useState,
-  useTransition,
-  type ReactElement,
-} from "react"
+import { actions } from "astro:actions"
+import { useRef, useState, type RefObject } from "react"
 
+import { TextField } from "@/components/text-field"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -18,131 +13,148 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import {
-  Field,
-  FieldError,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
+import { FieldLegend, FieldSet } from "@/components/ui/field"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { APP_HUE, HUE_LABELS, HUES, isHue, type Hue } from "@/lib/hues"
-import type { Section } from "@/server/library"
-import { textField } from "@/lib/form"
+import { useAction } from "@/components/use-action"
+import { capitalize } from "@/lib/capitalize"
+import { formText } from "@/lib/form"
+import { APP_HUE, HUES, type Hue } from "@/lib/hues"
+import type { Section, SectionInput } from "@/server/library"
 
-export function SectionDialog({
+type Draft = { kind: "new"; color: Hue } | { kind: "edit"; section: Section }
+
+const save = async (draft: Draft, input: SectionInput) =>
+  draft.kind === "edit"
+    ? actions.updateSection({ ...input, id: draft.section.id })
+    : actions.createSection(input)
+
+function SectionForm({
+  draft,
+  nameInput,
+}: {
+  draft: Draft
+  nameInput: RefObject<HTMLInputElement | null>
+}) {
+  const initial =
+    draft.kind === "edit" ? draft.section : { name: "", color: draft.color }
+  const [color, setColor] = useState(initial.color)
+  const { run, pending, message, fieldError } = useAction<
+    SectionInput,
+    unknown
+  >(
+    (input) => save(draft, input),
+    () => window.location.reload()
+  )
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault()
+        run({
+          name: formText(new FormData(event.currentTarget), "name"),
+          color,
+        })
+      }}
+      className="grid gap-6"
+    >
+      <DialogHeader>
+        <DialogTitle>
+          {draft.kind === "edit" ? "Edit section" : "New section"}
+        </DialogTitle>
+      </DialogHeader>
+      <TextField
+        ref={nameInput}
+        name="name"
+        label="Name"
+        placeholder="Baking"
+        autoComplete="off"
+        required
+        defaultValue={initial.name}
+        error={fieldError("name") ?? message}
+      />
+      <FieldSet>
+        <FieldLegend variant="label">Color</FieldLegend>
+        <ToggleGroup
+          value={[color]}
+          onValueChange={([value]) =>
+            setColor(HUES.find((hue) => hue === value) ?? color)
+          }
+          spacing={1}
+          className="flex-wrap"
+        >
+          {HUES.map((hue) => (
+            <ToggleGroupItem
+              key={hue}
+              value={hue}
+              aria-label={capitalize(hue)}
+              className="size-10 px-0"
+            >
+              <span
+                data-hue={hue}
+                className="flex size-6 items-center justify-center rounded-full bg-swatch text-primary-foreground"
+              >
+                <IconCheck className="hidden size-3.5 group-aria-pressed/toggle:block" />
+              </span>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </FieldSet>
+      <DialogFooter>
+        <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+        <Button type="submit" disabled={pending}>
+          {draft.kind === "edit" ? "Save" : "Create section"}
+        </Button>
+      </DialogFooter>
+    </form>
+  )
+}
+
+export function EditSectionDialog({
   section,
-  color: initialColor = APP_HUE,
-  trigger,
-  children,
   open,
   onOpenChange,
 }: {
-  section?: Section
-  color?: Hue
-  trigger?: ReactElement
-  children?: React.ReactNode
-  open?: boolean
-  onOpenChange?: (open: boolean) => void
+  section: Section
+  open: boolean
+  onOpenChange: (open: boolean) => void
 }) {
-  const inputId = useId()
-  const [color, setColor] = useState(section?.color ?? initialColor)
-  const [error, setError] = useState<string>()
-  const [pending, startTransition] = useTransition()
   const nameInput = useRef<HTMLInputElement>(null)
-
-  function submit(event: React.SubmitEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const name = textField(new FormData(event.currentTarget), "name")
-
-    startTransition(async () => {
-      const result = section
-        ? await actions.updateSection({ id: section.id, name, color })
-        : await actions.createSection({ name, color })
-      if (!result.error) return window.location.reload()
-      const failure = result.error
-      setError(
-        isInputError(failure) ? failure.fields.name?.[0] : failure.message
-      )
-    })
-  }
-
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen) setError(undefined)
-        if (nextOpen && !section) setColor(initialColor)
-        onOpenChange?.(nextOpen)
-      }}
-    >
-      {trigger && <DialogTrigger render={trigger}>{children}</DialogTrigger>}
-      <DialogContent data-hue={color} initialFocus={nameInput}>
-        <form onSubmit={submit} className="grid gap-6">
-          <DialogHeader>
-            <DialogTitle>
-              {section ? "Edit section" : "New section"}
-            </DialogTitle>
-          </DialogHeader>
-          <Field data-invalid={error ? true : undefined}>
-            <FieldLabel htmlFor={inputId}>Name</FieldLabel>
-            <Input
-              id={inputId}
-              name="name"
-              defaultValue={section?.name}
-              placeholder="Baking"
-              autoComplete="off"
-              aria-invalid={error ? true : undefined}
-              required
-              ref={nameInput}
-            />
-            <FieldError>{error}</FieldError>
-          </Field>
-          <FieldSet>
-            <FieldLegend variant="label">Color</FieldLegend>
-            <ToggleGroup
-              value={[color]}
-              onValueChange={([value]) => isHue(value) && setColor(value)}
-              spacing={1}
-              className="flex-wrap"
-            >
-              {HUES.map((hue) => (
-                <ToggleGroupItem
-                  key={hue}
-                  value={hue}
-                  aria-label={HUE_LABELS[hue]}
-                  className="size-10 px-0"
-                >
-                  <span
-                    data-hue={hue}
-                    className="flex size-6 items-center justify-center rounded-full bg-swatch text-primary-foreground"
-                  >
-                    <IconCheck className="hidden size-3.5 group-aria-pressed/toggle:block" />
-                  </span>
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          </FieldSet>
-          <DialogFooter>
-            <DialogClose render={<Button variant="outline" />}>
-              Cancel
-            </DialogClose>
-            <Button type="submit" disabled={pending}>
-              {section ? "Save" : "Create section"}
-            </Button>
-          </DialogFooter>
-        </form>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent initialFocus={nameInput}>
+        <SectionForm draft={{ kind: "edit", section }} nameInput={nameInput} />
       </DialogContent>
     </Dialog>
   )
 }
 
-export function NewSectionButton({ quiet = false }: { quiet?: boolean }) {
+export function NewSectionDialog({
+  color,
+  trigger,
+}: {
+  color: Hue
+  trigger: React.ReactElement
+}) {
+  const nameInput = useRef<HTMLInputElement>(null)
   return (
-    <SectionDialog trigger={<Button variant={quiet ? "ghost" : "default"} />}>
-      <IconFolderPlus />
-      New section
-    </SectionDialog>
+    <Dialog>
+      <DialogTrigger render={trigger}>
+        <IconFolderPlus />
+        <span>New section</span>
+      </DialogTrigger>
+      <DialogContent initialFocus={nameInput}>
+        <SectionForm draft={{ kind: "new", color }} nameInput={nameInput} />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export function NewSectionButton({
+  variant = "default",
+}: {
+  variant?: "default" | "ghost"
+}) {
+  return (
+    <NewSectionDialog color={APP_HUE} trigger={<Button variant={variant} />} />
   )
 }

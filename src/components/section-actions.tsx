@@ -2,7 +2,7 @@ import { IconDots, IconPencil, IconTrash } from "@tabler/icons-react"
 import { useState } from "react"
 
 import { DeleteSectionDialog } from "@/components/delete-section-dialog"
-import { SectionDialog } from "@/components/section-dialog"
+import { EditSectionDialog } from "@/components/section-dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,8 +43,7 @@ export function SectionActions({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <SectionDialog
-        key={`${section.name}:${section.color}`}
+      <EditSectionDialog
         section={section}
         open={dialog === "edit"}
         onOpenChange={close}

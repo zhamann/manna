@@ -28,7 +28,6 @@ const { cookies } = Astro
     )}
   >
     {Astro.slots.has("actions") && <slot name="actions" slot="actions" />}
-    {Astro.slots.has("hero") && <slot name="hero" slot="hero" />}
     <slot />
   </AppShell>
 </Layout>
