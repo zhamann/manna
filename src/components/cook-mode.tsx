@@ -36,6 +36,8 @@ import { useIsMobile } from "@/hooks/use-mobile"
 type View =
   { kind: "step"; parts: StepPart[] } | { kind: "done" } | { kind: "empty" }
 
+const ENDINGS = { done: "All done", empty: "No steps yet" }
+
 function viewAt(steps: StepPart[][], current: number): View {
   const parts = steps[current]
   if (parts) return { kind: "step", parts }
@@ -111,9 +113,7 @@ export function CookMode({
               </>
             ) : (
               <>
-                <h2 className="type-display text-5xl">
-                  {view.kind === "done" ? "All done" : "No steps yet"}
-                </h2>
+                <h2 className="type-display text-5xl">{ENDINGS[view.kind]}</h2>
                 {view.kind === "done" ? (
                   <Button variant="ghost" onClick={() => setCurrent(0)}>
                     Start over

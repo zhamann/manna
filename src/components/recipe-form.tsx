@@ -26,7 +26,7 @@ import type { Recipe, RecipeInput, Section } from "@/server/library"
 type Target =
   { kind: "new"; sectionId: number } | { kind: "edit"; recipe: Recipe }
 
-const BLANK: ImportedRecipe = {
+const BLANK: Omit<RecipeInput, "sectionId"> = {
   title: "",
   description: "",
   servings: "",
@@ -35,7 +35,13 @@ const BLANK: ImportedRecipe = {
   sourceUrl: "",
   ingredients: [""],
   steps: [""],
+  notes: "",
 }
+
+const startingRecipe = (target: Target): RecipeInput =>
+  target.kind === "edit"
+    ? target.recipe
+    : { ...BLANK, sectionId: target.sectionId }
 
 const orBlankRow = (texts: string[]) => (texts.length > 0 ? texts : [""])
 
@@ -71,15 +77,18 @@ export function RecipeForm({
   sections: Section[]
   target: Target
 }) {
-  const saved = target.kind === "edit" ? target.recipe : undefined
-  const [start, setStart] = useState({ imports: 0, recipe: saved ?? BLANK })
+  const initial = startingRecipe(target)
+  const [start, setStart] = useState<{
+    imports: number
+    recipe: ImportedRecipe
+  }>({ imports: 0, recipe: initial })
   const { run, pending, clear, message, fieldError } = useAction(
     (input: RecipeInput) => save(target, input),
     ({ id }) => window.location.assign(`/recipes/${id}`)
   )
 
   const text = (
-    name: Exclude<keyof typeof BLANK, "ingredients" | "steps">
+    name: Exclude<keyof ImportedRecipe, "ingredients" | "steps">
   ) => ({
     name,
     defaultValue: start.recipe[name],
@@ -138,11 +147,7 @@ export function RecipeForm({
           <NativeSelect
             id="sectionId"
             name="sectionId"
-            defaultValue={
-              target.kind === "edit"
-                ? target.recipe.sectionId
-                : target.sectionId
-            }
+            defaultValue={initial.sectionId}
             className="w-full"
           >
             {sections.map((section) => (
@@ -157,7 +162,7 @@ export function RecipeForm({
           <NativeSelect
             id="illustration"
             name="illustration"
-            defaultValue={saved?.illustration ?? ""}
+            defaultValue={initial.illustration ?? ""}
             className="w-full"
           >
             <NativeSelectOption value="">Automatic</NativeSelectOption>
@@ -219,7 +224,7 @@ export function RecipeForm({
         </Fragment>
         <TextField
           name="notes"
-          defaultValue={saved?.notes}
+          defaultValue={initial.notes}
           error={fieldError("notes")}
           label="Notes"
           placeholder="Substitutions, storage, what to try next time."

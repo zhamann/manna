@@ -26,8 +26,7 @@ class WakeLocks implements WakeLockApi {
   readonly granted: Sentinel[] = []
   refuse = false
 
-  async request(type: "screen") {
-    if (type !== "screen") throw new TypeError(type)
+  async request() {
     if (this.refuse) throw new DOMException("Not allowed", "NotAllowedError")
     const sentinel = new Sentinel()
     this.granted.push(sentinel)
