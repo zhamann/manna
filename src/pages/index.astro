@@ -14,16 +14,12 @@ import {
 } from "@/components/ui/empty"
 import AppLayout from "@/layouts/app.astro"
 import { getDatabase } from "@/server/database"
-import {
-  listRecentlyAdded,
-  listRecentlyViewed,
-  listSections,
-} from "@/server/library"
+import { listRecent, listSections } from "@/server/library"
 
 const db = getDatabase()
 const sections = listSections(db)
-const viewed = listRecentlyViewed(db, 5)
-const added = listRecentlyAdded(db, 5)
+const viewed = listRecent(db, "viewed", 5)
+const added = listRecent(db, "added", 5)
 const [last] = viewed
 ---
 

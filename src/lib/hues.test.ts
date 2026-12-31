@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { hueAt, HUES, isHue, nextHue } from "./hues"
+import { HUES, isHue, nextHue } from "./hues"
 
 describe("nextHue", () => {
   it("starts at the beginning of the rotation", () => {
@@ -13,13 +13,6 @@ describe("nextHue", () => {
 
   it("repeats the least-used color once every color is taken", () => {
     expect(nextHue([...HUES, HUES[0], HUES[1]])).toBe(HUES[2])
-  })
-})
-
-describe("hueAt", () => {
-  it("wraps around the rotation", () => {
-    expect(hueAt(0)).toBe(HUES[0])
-    expect(hueAt(HUES.length + 1)).toBe(HUES[1])
   })
 })
 

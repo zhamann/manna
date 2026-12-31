@@ -39,13 +39,13 @@ Manna is a simple, fast, self-hosted recipe app. The cookbook lists recipes by s
 - DM Sans is the interface font. Use `type-display` for titles, the wordmark and cook-mode steps, and `type-book` for recipe text. Both use EB Garamond.
 - The logo is `src/components/manna-mark.tsx`, mirrored in `public/favicon.svg` and the home-screen icon `src/assets/apple-touch-icon.svg` (rendered to `public/apple-touch-icon.png`; the command is in the file); keep them in sync.
 - iOS paints the status bar of the home-screen app in the background color of a sticky or fixed bar at the top of the page, and blurs the top of the page when there is none. Every page's top bar stays sticky with a solid background color.
-- Mutations are Astro Actions in `src/actions/`; they validate input with `astro/zod` and map `LibraryError` codes to user-facing messages. After a successful mutation the client reloads or navigates, so pages always render from the database.
+- Mutations are Astro Actions in `src/actions/`; they validate input with `astro/zod`. Expected failures are thrown as a `Failure`, whose reasons and user-facing messages are one table in `src/server/failure.ts`. After a successful mutation the client reloads or navigates, so pages always render from the database.
 - Every screen must work at phone, tablet, and desktop widths.
 
 ## Data
 
 - SQLite through Node's built-in `node:sqlite`, stored at `$DATA_DIR/manna.db` (default `./data`).
-- `src/server/library.ts` owns all reads and writes; the schema enforces the rules (unique section names, only empty sections can be deleted) and the library translates violations into `LibraryError` codes.
+- `src/server/library.ts` owns all reads and writes; the schema enforces the rules (unique section names, only empty sections can be deleted) and the library translates violations into a `Failure`.
 - Schema changes are new numbered files in `src/server/migrations/`, applied in order at startup. Never edit a shipped migration.
 - Tests use Vitest against an in-memory database (`openDatabase(":memory:")`).
 

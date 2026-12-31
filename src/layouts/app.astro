@@ -5,22 +5,20 @@ import {
   COLLAPSED_SECTIONS_COOKIE,
   parseCollapsedSections,
 } from "@/lib/collapsed-sections"
-import type { Hue } from "@/lib/hues"
 import { getDatabase } from "@/server/database"
 import { listSections, type SectionWithRecipes } from "@/server/library"
 
 interface Props {
   sections?: SectionWithRecipes[]
   title?: string
-  hue?: Hue
   activeRecipeId?: number
 }
 
-const { title, hue, activeRecipeId, sections } = Astro.props
+const { title, activeRecipeId, sections } = Astro.props
 const { cookies } = Astro
 ---
 
-<Layout title={title} hue={hue}>
+<Layout title={title}>
   <AppShell
     client:load
     sections={sections ?? listSections(getDatabase())}

@@ -1,4 +1,5 @@
-import { ImportError, type ImportErrorCode } from "./errors"
+import { Failure, type FailureReason } from "@/server/failure"
+
 import { fetchPage, type FetchPageOptions } from "./fetch-page"
 import {
   fetchRenderedPage,
@@ -7,14 +8,13 @@ import {
 } from "./firecrawl"
 import { parseRecipe, type ImportedRecipe } from "./parse-recipe"
 
-export { ImportError, type ImportErrorCode } from "./errors"
 export type { ImportedRecipe } from "./parse-recipe"
 
 export interface ImportOptions extends FetchPageOptions {
   firecrawl?: FirecrawlConfig | null
 }
 
-const retryable = new Set<ImportErrorCode>([
+const retryable = new Set<FailureReason>([
   "refused",
   "unreachable",
   "no-recipe",
@@ -29,8 +29,8 @@ export async function importRecipe(
   } catch (error) {
     if (
       !firecrawl ||
-      !(error instanceof ImportError) ||
-      !retryable.has(error.code)
+      !(error instanceof Failure) ||
+      !retryable.has(error.reason)
     ) {
       throw error
     }
@@ -44,6 +44,6 @@ export async function importRecipe(
 
 function readRecipe(html: string, url: string): ImportedRecipe {
   const recipe = parseRecipe(html, url)
-  if (!recipe) throw new ImportError("no-recipe")
+  if (!recipe) throw new Failure("no-recipe")
   return recipe
 }

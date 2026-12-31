@@ -1,12 +1,8 @@
-import { ActionError, defineAction, type ActionErrorCode } from "astro:actions"
+import { defineAction } from "astro:actions"
 import { z } from "astro/zod"
 
 import { getDatabase } from "@/server/database"
-import {
-  ImportError,
-  importRecipe,
-  type ImportErrorCode,
-} from "@/server/import"
+import { importRecipe } from "@/server/import"
 import {
   BACKUP_FORMAT,
   BACKUP_VERSION,
@@ -14,94 +10,23 @@ import {
   createSection,
   deleteRecipe,
   deleteSection,
-  LibraryError,
   restoreLibrary,
   updateRecipe,
   updateSection,
-  type LibraryErrorCode,
 } from "@/server/library"
 import { RECIPE_LIMITS } from "@/server/limits"
 import { ILLUSTRATION_CHOICES } from "@/lib/illustrations"
 import { HUES } from "@/lib/hues"
 
-const libraryErrors: Record<
-  LibraryErrorCode,
-  { code: ActionErrorCode; message: string }
-> = {
-  "duplicate-section": {
-    code: "CONFLICT",
-    message: "A section with that name already exists.",
-  },
-  "section-not-empty": {
-    code: "CONFLICT",
-    message: "Move or delete this section's recipes first.",
-  },
-  "section-not-found": {
-    code: "NOT_FOUND",
-    message: "That section no longer exists.",
-  },
-  "recipe-not-found": {
-    code: "NOT_FOUND",
-    message: "That recipe no longer exists.",
-  },
-  "library-full": {
-    code: "CONTENT_TOO_LARGE",
-    message:
-      "Your library is too big to back up. Shorten or delete recipes to make room.",
-  },
-}
-
-function library<T>(run: (db: ReturnType<typeof getDatabase>) => T): T {
-  try {
-    return run(getDatabase())
-  } catch (error) {
-    if (error instanceof LibraryError) {
-      throw new ActionError(libraryErrors[error.code])
-    }
-    throw error
-  }
-}
-
-const importErrors: Record<
-  ImportErrorCode,
-  { code: ActionErrorCode; message: string }
-> = {
-  "blocked-address": {
-    code: "FORBIDDEN",
-    message:
-      "That address is on a private network. Import from a public website.",
-  },
-  unreachable: {
-    code: "BAD_GATEWAY",
-    message: "Couldn't load that page. Check the address and try again.",
-  },
-  refused: {
-    code: "BAD_GATEWAY",
-    message:
-      "That site doesn't allow importing. Copy the recipe in yourself instead.",
-  },
-  "not-a-page": {
-    code: "UNSUPPORTED_MEDIA_TYPE",
-    message: "That address isn't a web page.",
-  },
-  "too-large": {
-    code: "CONTENT_TOO_LARGE",
-    message: "That page is too big to import.",
-  },
-  "no-recipe": {
-    code: "UNPROCESSABLE_CONTENT",
-    message:
-      "Couldn't find a recipe on that page. Enter it yourself, or try another site.",
-  },
-}
-
 const idField = z.number().int().positive()
-const sectionName = z
-  .string()
-  .trim()
-  .min(1, "Enter a name.")
-  .max(100, "Keep it under 100 characters.")
-const colorField = z.enum(HUES, "Pick a color.")
+const section = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Enter a name.")
+    .max(100, "Keep it under 100 characters."),
+  color: z.enum(HUES, "Pick a color."),
+})
 
 const text = (max: number) =>
   z
@@ -152,13 +77,7 @@ const backup = z
       BACKUP_VERSION,
       "This backup is from a newer version of the app."
     ),
-    sections: z.array(
-      z.object({
-        id: idField,
-        name: sectionName,
-        color: colorField.optional(),
-      })
-    ),
+    sections: z.array(section.partial({ color: true }).extend({ id: idField })),
     recipes: z.array(recipe.extend({ id: idField })),
   })
   .refine(
@@ -171,45 +90,34 @@ const backup = z
 export const server = {
   importRecipe: defineAction({
     input: z.object({ url: pastedAddress }),
-    handler: async ({ url }) => {
-      try {
-        return await importRecipe(url)
-      } catch (error) {
-        if (error instanceof ImportError) {
-          throw new ActionError(importErrors[error.code])
-        }
-        throw error
-      }
-    },
+    handler: ({ url }) => importRecipe(url),
   }),
   createSection: defineAction({
-    input: z.object({ name: sectionName, color: colorField }),
-    handler: ({ name, color }) =>
-      library((db) => createSection(db, name, color)),
+    input: section,
+    handler: (input) => createSection(getDatabase(), input),
   }),
   updateSection: defineAction({
-    input: z.object({ id: idField, name: sectionName, color: colorField }),
-    handler: ({ id, ...section }) =>
-      library((db) => updateSection(db, id, section)),
+    input: section.extend({ id: idField }),
+    handler: ({ id, ...input }) => updateSection(getDatabase(), id, input),
   }),
   deleteSection: defineAction({
     input: z.object({ id: idField }),
-    handler: ({ id }) => library((db) => deleteSection(db, id)),
+    handler: ({ id }) => deleteSection(getDatabase(), id),
   }),
   createRecipe: defineAction({
     input: recipe,
-    handler: (input) => ({ id: library((db) => createRecipe(db, input)) }),
+    handler: (input) => ({ id: createRecipe(getDatabase(), input) }),
   }),
   updateRecipe: defineAction({
     input: recipe.extend({ id: idField }),
-    handler: ({ id, ...input }) => library((db) => updateRecipe(db, id, input)),
+    handler: ({ id, ...input }) => updateRecipe(getDatabase(), id, input),
   }),
   deleteRecipe: defineAction({
     input: z.object({ id: idField }),
-    handler: ({ id }) => library((db) => deleteRecipe(db, id)),
+    handler: ({ id }) => deleteRecipe(getDatabase(), id),
   }),
   restoreBackup: defineAction({
     input: backup,
-    handler: (input) => library((db) => restoreLibrary(db, input)),
+    handler: (input) => restoreLibrary(getDatabase(), input),
   }),
 }

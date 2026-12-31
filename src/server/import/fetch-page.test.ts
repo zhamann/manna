@@ -99,14 +99,14 @@ afterAll(() => {
 describe("fetchPage", () => {
   it("refuses private addresses by default, in the URL or through DNS", async () => {
     await expect(fetchPage(`${base}/recipe`)).rejects.toMatchObject({
-      code: "blocked-address",
+      reason: "blocked-address",
     })
     const port = new URL(base).port
     await expect(
       fetchPage(`http://localhost:${port}/recipe`)
-    ).rejects.toMatchObject({ code: "blocked-address" })
+    ).rejects.toMatchObject({ reason: "blocked-address" })
     await expect(fetchPage("http://[::1]/")).rejects.toMatchObject({
-      code: "blocked-address",
+      reason: "blocked-address",
     })
   })
 
@@ -119,7 +119,7 @@ describe("fetchPage", () => {
     }
     await expect(
       fetchPage(`${base}/redirect`, onlyFirstHop)
-    ).rejects.toMatchObject({ code: "blocked-address" })
+    ).rejects.toMatchObject({ reason: "blocked-address" })
   })
 
   it("follows redirects and decompresses pages", async () => {
@@ -129,28 +129,28 @@ describe("fetchPage", () => {
 
   it("gives up on redirect loops, errors, and timeouts", async () => {
     await expect(fetchPage(`${base}/loop`, allowLocal)).rejects.toMatchObject({
-      code: "unreachable",
+      reason: "unreachable",
     })
     await expect(
       fetchPage(`${base}/missing`, allowLocal)
-    ).rejects.toMatchObject({ code: "unreachable" })
+    ).rejects.toMatchObject({ reason: "unreachable" })
     await expect(
       fetchPage(`${base}/slow`, { ...allowLocal, timeoutMs: 100 })
-    ).rejects.toMatchObject({ code: "unreachable" })
+    ).rejects.toMatchObject({ reason: "unreachable" })
   })
 
   it("reports a site that turns the request away", async () => {
     await expect(
       fetchPage(`${base}/forbidden`, allowLocal)
-    ).rejects.toMatchObject({ code: "refused" })
+    ).rejects.toMatchObject({ reason: "refused" })
   })
 
   it("refuses files that aren't pages and pages that are too big", async () => {
     await expect(fetchPage(`${base}/image`, allowLocal)).rejects.toMatchObject({
-      code: "not-a-page",
+      reason: "not-a-page",
     })
     await expect(fetchPage(`${base}/huge`, allowLocal)).rejects.toMatchObject({
-      code: "too-large",
+      reason: "too-large",
     })
   })
 })
@@ -168,6 +168,6 @@ describe("importRecipe", () => {
   it("reports a page without a recipe", async () => {
     await expect(
       importRecipe(`${base}/plain`, allowLocal)
-    ).rejects.toMatchObject({ code: "no-recipe" })
+    ).rejects.toMatchObject({ reason: "no-recipe" })
   })
 })

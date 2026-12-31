@@ -3,6 +3,7 @@ import { Buffer } from "node:buffer"
 import type { DatabaseSync } from "node:sqlite"
 
 import { openDatabase } from "./database"
+import { Failure } from "./failure"
 import {
   createRecipe,
   createSection,
@@ -10,9 +11,7 @@ import {
   deleteSection,
   exportLibrary,
   getRecipe,
-  LibraryError,
-  listRecentlyAdded,
-  listRecentlyViewed,
+  listRecent,
   listSections,
   recordView,
   restoreLibrary,
@@ -44,11 +43,11 @@ function recipe(sectionId: number, title: string): RecipeInput {
   }
 }
 
-function errorCode(run: () => unknown) {
+function failureReason(run: () => unknown) {
   try {
     run()
   } catch (error) {
-    if (error instanceof LibraryError) return error.code
+    if (error instanceof Failure) return error.reason
     throw error
   }
   return undefined
@@ -56,8 +55,8 @@ function errorCode(run: () => unknown) {
 
 describe("sections", () => {
   it("lists sections and their recipes alphabetically", () => {
-    const mains = createSection(db, "mains", "teal")
-    const baking = createSection(db, "Baking", "honey")
+    const mains = createSection(db, { name: "mains", color: "teal" })
+    const baking = createSection(db, { name: "Baking", color: "honey" })
     createRecipe(db, recipe(baking.id, "scones"))
     createRecipe(db, recipe(baking.id, "Banana bread"))
 
@@ -76,21 +75,21 @@ describe("sections", () => {
   })
 
   it("rejects names that differ only by case", () => {
-    createSection(db, "Baking")
-    const other = createSection(db, "Mains")
+    createSection(db, { name: "Baking", color: "teal" })
+    const other = createSection(db, { name: "Mains", color: "teal" })
 
-    expect(errorCode(() => createSection(db, "baking"))).toBe(
-      "duplicate-section"
-    )
     expect(
-      errorCode(() =>
+      failureReason(() => createSection(db, { name: "baking", color: "teal" }))
+    ).toBe("duplicate-section")
+    expect(
+      failureReason(() =>
         updateSection(db, other.id, { name: "BAKING", color: "blue" })
       )
     ).toBe("duplicate-section")
   })
 
   it("renames and recolors a section", () => {
-    const section = createSection(db, "Baking", "orange")
+    const section = createSection(db, { name: "Baking", color: "orange" })
     updateSection(db, section.id, { name: "Breads", color: "violet" })
 
     expect(listSections(db)).toMatchObject([
@@ -98,24 +97,12 @@ describe("sections", () => {
     ])
   })
 
-  it("gives new sections the colors no other section uses yet", () => {
-    createSection(db, "First", HUES[1])
-    createSection(db, "Second")
-    createSection(db, "Third")
-
-    expect(listSections(db).map(({ color }) => color)).toEqual([
-      HUES[1],
-      HUES[0],
-      HUES[2],
-    ])
-  })
-
   it("deletes only empty sections", () => {
-    const baking = createSection(db, "Baking")
-    const empty = createSection(db, "Empty")
+    const baking = createSection(db, { name: "Baking", color: "teal" })
+    const empty = createSection(db, { name: "Empty", color: "teal" })
     createRecipe(db, recipe(baking.id, "Scones"))
 
-    expect(errorCode(() => deleteSection(db, baking.id))).toBe(
+    expect(failureReason(() => deleteSection(db, baking.id))).toBe(
       "section-not-empty"
     )
     deleteSection(db, empty.id)
@@ -125,15 +112,17 @@ describe("sections", () => {
 
   it("reports missing sections", () => {
     expect(
-      errorCode(() => updateSection(db, 99, { name: "Nope", color: "blue" }))
+      failureReason(() =>
+        updateSection(db, 99, { name: "Nope", color: "blue" })
+      )
     ).toBe("section-not-found")
-    expect(errorCode(() => deleteSection(db, 99))).toBe("section-not-found")
+    expect(failureReason(() => deleteSection(db, 99))).toBe("section-not-found")
   })
 })
 
 describe("recipes", () => {
   it("round-trips every field", () => {
-    const section = createSection(db, "Baking", "rose")
+    const section = createSection(db, { name: "Baking", color: "rose" })
     const input = {
       ...recipe(section.id, "Scones"),
       illustration: "lemon" as const,
@@ -147,14 +136,12 @@ describe("recipes", () => {
     expect(getRecipe(db, id)).toEqual({
       ...input,
       id,
-      sectionName: "Baking",
-      sectionColor: "rose",
     })
   })
 
   it("updates a recipe, including moving it to another section", () => {
-    const baking = createSection(db, "Baking")
-    const breakfast = createSection(db, "Breakfast")
+    const baking = createSection(db, { name: "Baking", color: "teal" })
+    const breakfast = createSection(db, { name: "Breakfast", color: "teal" })
     const id = createRecipe(db, recipe(baking.id, "Scones"))
 
     updateRecipe(db, id, {
@@ -165,7 +152,6 @@ describe("recipes", () => {
 
     expect(getRecipe(db, id)).toMatchObject({
       sectionId: breakfast.id,
-      sectionName: "Breakfast",
       title: "Cheese scones",
       illustration: "bread",
       steps: ["Grate cheese.", "Mix.", "Bake."],
@@ -173,33 +159,33 @@ describe("recipes", () => {
   })
 
   it("deletes a recipe", () => {
-    const section = createSection(db, "Baking")
+    const section = createSection(db, { name: "Baking", color: "teal" })
     const id = createRecipe(db, recipe(section.id, "Scones"))
     deleteRecipe(db, id)
 
     expect(getRecipe(db, id)).toBeUndefined()
-    expect(errorCode(() => deleteRecipe(db, id))).toBe("recipe-not-found")
+    expect(failureReason(() => deleteRecipe(db, id))).toBe("recipe-not-found")
   })
 
   it("requires an existing section", () => {
-    expect(errorCode(() => createRecipe(db, recipe(99, "Scones")))).toBe(
+    expect(failureReason(() => createRecipe(db, recipe(99, "Scones")))).toBe(
       "section-not-found"
     )
   })
 
   it("reports missing recipes on update", () => {
-    const section = createSection(db, "Baking")
+    const section = createSection(db, { name: "Baking", color: "teal" })
 
     expect(
-      errorCode(() => updateRecipe(db, 99, recipe(section.id, "Scones")))
+      failureReason(() => updateRecipe(db, 99, recipe(section.id, "Scones")))
     ).toBe("recipe-not-found")
   })
 })
 
 describe("recent recipes", () => {
   it("lists recipes by when they were last viewed", () => {
-    const baking = createSection(db, "Baking", "orange")
-    const mains = createSection(db, "Mains", "green")
+    const baking = createSection(db, { name: "Baking", color: "orange" })
+    const mains = createSection(db, { name: "Mains", color: "green" })
     const scones = createRecipe(db, recipe(baking.id, "Scones"))
     const stew = createRecipe(db, {
       ...recipe(mains.id, "Stew"),
@@ -212,42 +198,38 @@ describe("recent recipes", () => {
     const stewSummary = {
       id: stew,
       title: "Stew",
-      sectionName: "Mains",
-      sectionColor: "green",
       stepCount: 3,
     }
     const sconesSummary = {
       id: scones,
       title: "Scones",
-      sectionName: "Baking",
-      sectionColor: "orange",
       stepCount: 2,
     }
-    expect(listRecentlyViewed(db, 10)).toEqual([stewSummary, sconesSummary])
+    expect(listRecent(db, "viewed", 10)).toEqual([stewSummary, sconesSummary])
 
     recordView(db, scones, 3000)
-    expect(listRecentlyViewed(db, 1)).toEqual([sconesSummary])
+    expect(listRecent(db, "viewed", 1)).toEqual([sconesSummary])
   })
 
   it("lists the newest recipes first", () => {
-    const section = createSection(db, "Baking")
+    const section = createSection(db, { name: "Baking", color: "teal" })
     const first = createRecipe(db, recipe(section.id, "First"))
     const second = createRecipe(db, recipe(section.id, "Second"))
     const third = createRecipe(db, recipe(section.id, "Third"))
 
-    expect(listRecentlyAdded(db, 2).map(({ id }) => id)).toEqual([
+    expect(listRecent(db, "added", 2).map(({ id }) => id)).toEqual([
       third,
       second,
     ])
     deleteRecipe(db, third)
-    expect(listRecentlyAdded(db, 5).map(({ id }) => id)).toEqual([
+    expect(listRecent(db, "added", 5).map(({ id }) => id)).toEqual([
       second,
       first,
     ])
   })
 
   it("keeps view history out of backups", () => {
-    const section = createSection(db, "Baking")
+    const section = createSection(db, { name: "Baking", color: "teal" })
     const id = createRecipe(db, recipe(section.id, "Scones"))
     recordView(db, id)
 
@@ -257,8 +239,8 @@ describe("recent recipes", () => {
 })
 
 function seedBakingWithAGapInIds() {
-  const baking = createSection(db, "Baking")
-  createSection(db, "Empty")
+  const baking = createSection(db, { name: "Baking", color: "teal" })
+  createSection(db, { name: "Empty", color: "teal" })
   const scones = createRecipe(db, recipe(baking.id, "Scones"))
   createRecipe(db, { ...recipe(baking.id, "Bread"), illustration: "none" })
   deleteRecipe(db, scones)
@@ -279,7 +261,7 @@ describe("backups", () => {
     seedBakingWithAGapInIds()
     const backup = exportLibrary(db)
     const other = openDatabase(":memory:")
-    const old = createSection(other, "Old")
+    const old = createSection(other, { name: "Old", color: "teal" })
     createRecipe(other, recipe(old.id, "Old recipe"))
     restoreLibrary(other, backup)
 
@@ -296,7 +278,7 @@ describe("backups", () => {
     if (!kept) throw new Error("The seed left no recipe.")
     const broken = { ...before, recipes: [{ ...kept, sectionId: 99 }] }
 
-    expect(errorCode(() => restoreLibrary(db, broken))).toBe(
+    expect(failureReason(() => restoreLibrary(db, broken))).toBe(
       "section-not-found"
     )
     expect(exportLibrary(db)).toEqual(before)
@@ -305,15 +287,15 @@ describe("backups", () => {
   it("colors sections from backups made before sections had colors", () => {
     restoreLibrary(db, {
       ...exportLibrary(db),
-      sections: [
-        { id: 1, name: "Baking" },
-        { id: 2, name: "Mains" },
-      ],
+      sections: [...HUES, "again"].map((name, index) => ({
+        id: index + 1,
+        name,
+      })),
     })
 
-    expect(listSections(db).map(({ color }) => color)).toEqual([
+    expect(exportLibrary(db).sections.map(({ color }) => color)).toEqual([
+      ...HUES,
       HUES[0],
-      HUES[1],
     ])
   })
 
@@ -326,26 +308,30 @@ describe("backups", () => {
       ],
     }
 
-    expect(errorCode(() => restoreLibrary(db, backup))).toBe(
+    expect(failureReason(() => restoreLibrary(db, backup))).toBe(
       "duplicate-section"
     )
   })
 
   it("refuses changes that would make the backup too big to restore", () => {
-    const section = createSection(db, "Baking")
+    const section = createSection(db, { name: "Baking", color: "teal" })
     const small = createRecipe(db, recipe(section.id, "Small"))
     const long = Array<string>(200).fill("a".repeat(2000))
     const big = { ...recipe(section.id, "Big"), ingredients: long, steps: long }
 
     let recipes = 1
-    let code: string | undefined
-    while ((code = errorCode(() => createRecipe(db, big))) === undefined) {
+    let reason: string | undefined
+    while (
+      (reason = failureReason(() => createRecipe(db, big))) === undefined
+    ) {
       recipes++
     }
 
-    expect(code).toBe("library-full")
+    expect(reason).toBe("library-full")
     expect(exportLibrary(db).recipes).toHaveLength(recipes)
-    expect(errorCode(() => updateRecipe(db, small, big))).toBe("library-full")
+    expect(failureReason(() => updateRecipe(db, small, big))).toBe(
+      "library-full"
+    )
     expect(getRecipe(db, small)?.title).toBe("Small")
     const backup = JSON.stringify(exportLibrary(db))
     expect(Buffer.byteLength(backup)).toBeLessThanOrEqual(BACKUP_SIZE_LIMIT)

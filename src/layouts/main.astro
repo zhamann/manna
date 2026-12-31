@@ -3,24 +3,17 @@ import "@fontsource-variable/dm-sans/wght.css"
 import "@fontsource-variable/eb-garamond/wght.css"
 import "@fontsource-variable/eb-garamond/wght-italic.css"
 import "@/styles/global.css"
-import { APP_HUE, type Hue } from "@/lib/hues"
 import { parseTheme, THEME_COOKIE } from "@/lib/theme"
 
 interface Props {
   title?: string
-  hue?: Hue
 }
 
-const { title, hue = APP_HUE } = Astro.props
+const { title } = Astro.props
 const theme = parseTheme(Astro.cookies.get(THEME_COOKIE)?.value)
 ---
 
-<html
-  lang="en"
-  data-theme={theme}
-  data-hue={hue}
-  class:list={{ dark: theme === "dark" }}
->
+<html lang="en" data-theme={theme} class:list={{ dark: theme === "dark" }}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />

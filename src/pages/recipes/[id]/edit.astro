@@ -17,11 +17,7 @@ const sections = listSections(db).map(({ id, name, color }) => ({
 }))
 ---
 
-<AppLayout
-  title={`Edit ${recipe.title}`}
-  hue={recipe.sectionColor}
-  activeRecipeId={recipe.id}
->
+<AppLayout title={`Edit ${recipe.title}`} activeRecipeId={recipe.id}>
   <div
     slot="hero"
     class="mx-auto w-full max-w-3xl px-5 pt-2 pb-8 md:px-10 md:pt-6 md:pb-10"
