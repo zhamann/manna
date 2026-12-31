@@ -4,7 +4,7 @@ import {
   IconPlus,
   IconX,
 } from "@tabler/icons-react"
-import { useId, useRef } from "react"
+import { useId, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { ButtonGroup } from "@/components/ui/button-group"
@@ -19,59 +19,53 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { splitLines } from "@/lib/lines"
 
-export interface Row {
+interface Row {
   key: number
   text: string
 }
 
 let nextKey = 0
 
-export function toRows(texts: string[]): Row[] {
-  return texts.map((text) => ({ key: nextKey++, text }))
-}
+const toRow = (text: string): Row => ({ key: nextKey++, text })
 
-function emptyRow(): Row {
-  return { key: nextKey++, text: "" }
-}
+const toRows = (texts: string[]) => texts.map((text) => toRow(text))
 
 type Control = HTMLInputElement | HTMLTextAreaElement
 
 export function ListField({
+  name,
   legend,
   itemLabel,
-  rows,
-  onRowsChange,
+  defaultTexts,
   multiline = false,
   placeholder,
   error,
 }: {
+  name: string
   legend: string
   itemLabel: string
-  rows: Row[]
-  onRowsChange: (rows: Row[]) => void
+  defaultTexts: string[]
   multiline?: boolean
   placeholder?: string
   error?: string
 }) {
   const id = useId()
+  const [rows, setRows] = useState(() => toRows(defaultTexts))
   const focusKey = useRef<number>(undefined)
   const Control = multiline ? Textarea : Input
 
   function update(nextRows: Row[], focus?: number) {
     focusKey.current = focus
-    onRowsChange(nextRows)
+    setRows(nextRows)
   }
 
   function insertAfter(index: number) {
-    const row = emptyRow()
+    const row = toRow("")
     update(rows.toSpliced(index + 1, 0, row), row.key)
   }
 
-  function move(index: number, offset: number) {
-    const moving = rows[index]
-    if (!moving) return
-    const next = rows.toSpliced(index, 1)
-    update(next.toSpliced(index + offset, 0, moving))
+  function move(row: Row, index: number, offset: number) {
+    update(rows.toSpliced(index, 1).toSpliced(index + offset, 0, row))
   }
 
   function paste(index: number, event: React.ClipboardEvent<Control>) {
@@ -87,10 +81,7 @@ export function ListField({
     if (texts.length === 0) return
 
     event.preventDefault()
-    const [first, ...rest] = toRows(texts)
-    const replaced = rows[index]
-    if (!first || !replaced) return
-    const pastedRows = [{ ...first, key: replaced.key }, ...rest]
+    const pastedRows = toRows(texts)
     update(rows.toSpliced(index, 1, ...pastedRows), pastedRows.at(-1)?.key)
   }
 
@@ -109,17 +100,15 @@ export function ListField({
             </FieldLabel>
             <Control
               id={`${id}-${row.key}`}
+              name={name}
               ref={(element: Control | null) => {
                 if (element && focusKey.current === row.key) {
                   element.focus()
                   focusKey.current = undefined
                 }
               }}
-              value={row.text}
+              defaultValue={row.text}
               placeholder={index === 0 ? placeholder : undefined}
-              onChange={(event) =>
-                update(rows.with(index, { ...row, text: event.target.value }))
-              }
               onPaste={(event) => paste(index, event)}
               onKeyDown={(event) => {
                 if (multiline || event.key !== "Enter") return
@@ -134,7 +123,7 @@ export function ListField({
                 size="icon"
                 aria-label={`Move ${itemLabel.toLowerCase()} ${index + 1} up`}
                 disabled={index === 0}
-                onClick={() => move(index, -1)}
+                onClick={() => move(row, index, -1)}
               >
                 <IconArrowUp />
               </Button>
@@ -144,7 +133,7 @@ export function ListField({
                 size="icon"
                 aria-label={`Move ${itemLabel.toLowerCase()} ${index + 1} down`}
                 disabled={index === rows.length - 1}
-                onClick={() => move(index, 1)}
+                onClick={() => move(row, index, 1)}
               >
                 <IconArrowDown />
               </Button>

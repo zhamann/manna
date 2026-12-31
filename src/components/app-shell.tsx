@@ -31,21 +31,17 @@ export function AppShell({
   activeRecipeId,
   collapsedSectionIds,
   actions,
-  hero,
   children,
 }: {
   sections: SectionWithRecipes[]
   activeRecipeId?: number
   collapsedSectionIds: number[]
   actions?: React.ReactNode
-  hero?: React.ReactNode
   children?: React.ReactNode
 }) {
-  const current =
-    activeRecipeId &&
-    sections.find((section) =>
-      section.recipes.some((recipe) => recipe.id === activeRecipeId)
-    )
+  const current = sections.find((section) =>
+    section.recipes.some((recipe) => recipe.id === activeRecipeId)
+  )
   return (
     <SidebarProvider defaultOpen={false}>
       <SidebarSwipe />
@@ -80,7 +76,6 @@ export function AppShell({
             {actions}
           </div>
         </header>
-        {hero}
         {children}
       </SidebarInset>
     </SidebarProvider>

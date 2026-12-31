@@ -1,10 +1,10 @@
-import { IconFolderPlus, IconPlus, IconSettings } from "@tabler/icons-react"
+import { IconPlus, IconSettings } from "@tabler/icons-react"
 import * as React from "react"
 
 import { MannaMark } from "@/components/manna-mark"
 import { SearchForm } from "@/components/search-form"
 import { SectionActions } from "@/components/section-actions"
-import { SectionDialog } from "@/components/section-dialog"
+import { NewSectionDialog } from "@/components/section-dialog"
 import {
   Collapsible,
   CollapsibleContent,
@@ -72,7 +72,7 @@ export function AppSidebar({
   }
 
   return (
-    <Sidebar inert={!isMobile && !sidebarOpen ? true : undefined}>
+    <Sidebar inert={!isMobile && !sidebarOpen}>
       <SidebarHeader ref={focusMobilePanel}>
         <SidebarMenu>
           <SidebarMenuItem className="flex items-center">
@@ -175,13 +175,10 @@ export function AppSidebar({
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SectionDialog
+            <NewSectionDialog
               trigger={<SidebarMenuButton />}
               color={nextHue(sections.map((section) => section.color))}
-            >
-              <IconFolderPlus />
-              <span>New section</span>
-            </SectionDialog>
+            />
           </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton render={<a href="/settings" />}>

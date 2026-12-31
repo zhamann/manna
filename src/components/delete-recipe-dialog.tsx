@@ -1,20 +1,10 @@
 import { IconTrash } from "@tabler/icons-react"
 import { actions } from "astro:actions"
-import { useState, useTransition } from "react"
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+import { ConfirmContent } from "@/components/confirm-content"
+import { AlertDialog, AlertDialogTrigger } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { FieldError } from "@/components/ui/field"
+import { useAction } from "@/components/use-action"
 
 export function DeleteRecipeDialog({
   id,
@@ -23,44 +13,27 @@ export function DeleteRecipeDialog({
   id: number
   title: string
 }) {
-  const [error, setError] = useState<string>()
-  const [pending, startTransition] = useTransition()
-
-  function remove() {
-    startTransition(async () => {
-      const result = await actions.deleteRecipe({ id })
-      if (!result.error) return window.location.assign("/")
-      setError(result.error.message)
-    })
-  }
+  const remove = useAction(actions.deleteRecipe, () =>
+    window.location.assign("/")
+  )
 
   return (
-    <AlertDialog onOpenChange={() => setError(undefined)}>
+    <AlertDialog onOpenChange={remove.clear}>
       <AlertDialogTrigger
         render={<Button type="button" variant="destructive" />}
       >
         <IconTrash />
         Delete
       </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Delete “{title}”?</AlertDialogTitle>
-          <AlertDialogDescription>
-            This permanently removes the recipe.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <FieldError>{error}</FieldError>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            disabled={pending}
-            onClick={remove}
-          >
-            Delete
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
+      <ConfirmContent
+        title={`Delete “${title}”?`}
+        confirm="Delete"
+        pending={remove.pending}
+        error={remove.message}
+        onConfirm={() => remove.run({ id })}
+      >
+        This permanently removes the recipe.
+      </ConfirmContent>
     </AlertDialog>
   )
 }

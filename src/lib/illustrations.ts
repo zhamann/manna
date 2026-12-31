@@ -38,11 +38,9 @@ export function illustrationFor({
 }) {
   if (illustration === "none") return undefined
   if (illustration) return illustration
-  const subject = ILLUSTRATIONS.find((key) => subjects[key].test(title))
-  if (subject) return subject
-  for (const line of ingredients) {
-    const ingredient = ILLUSTRATIONS.find((key) => subjects[key].test(line))
-    if (ingredient) return ingredient
+  for (const text of [title, ...ingredients]) {
+    const subject = ILLUSTRATIONS.find((key) => subjects[key].test(text))
+    if (subject) return subject
   }
   return undefined
 }

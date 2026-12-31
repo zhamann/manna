@@ -50,16 +50,19 @@ export function SidebarSwipe() {
       start = undefined
     }
 
-    document.addEventListener("touchstart", onTouchStart, { passive: true })
-    document.addEventListener("touchmove", onTouchMove, { passive: true })
-    document.addEventListener("touchend", onTouchEnd)
-    document.addEventListener("touchcancel", onTouchEnd)
-    return () => {
-      document.removeEventListener("touchstart", onTouchStart)
-      document.removeEventListener("touchmove", onTouchMove)
-      document.removeEventListener("touchend", onTouchEnd)
-      document.removeEventListener("touchcancel", onTouchEnd)
-    }
+    const listeners = new AbortController()
+    const { signal } = listeners
+    document.addEventListener("touchstart", onTouchStart, {
+      passive: true,
+      signal,
+    })
+    document.addEventListener("touchmove", onTouchMove, {
+      passive: true,
+      signal,
+    })
+    document.addEventListener("touchend", onTouchEnd, { signal })
+    document.addEventListener("touchcancel", onTouchEnd, { signal })
+    return () => listeners.abort()
   }, [isMobile, openMobile, setOpenMobile])
 
   return null
