@@ -1,12 +1,14 @@
-import { Buffer } from "node:buffer"
+import type { Buffer } from "node:buffer"
 import { lookup, type LookupAddress, type LookupOptions } from "node:dns"
 import http, { type IncomingMessage } from "node:http"
 import https from "node:https"
 import { BlockList, isIP } from "node:net"
-import type { Readable } from "node:stream"
+import { pipeline, type Readable, type Transform } from "node:stream"
 import zlib from "node:zlib"
 
 import { Failure } from "@/server/failure"
+
+import { expectOk, readLimited } from "./response"
 
 export const PAGE_SIZE_LIMIT = 5 * 1024 * 1024
 const TIMEOUT_MS = 10_000
@@ -90,18 +92,18 @@ export async function fetchPage(
       if (redirects === MAX_REDIRECTS) throw new Failure("unreachable")
       return follow(new URL(location, target), redirects + 1)
     }
-    if (status < 200 || status >= 300) {
-      response.destroy()
-      const refused = status === 401 || status === 403 || status === 429
-      throw new Failure(refused ? "refused" : "unreachable")
-    }
 
-    const type = response.headers["content-type"] ?? "text/html"
-    if (!/^\s*(text\/html|application\/xhtml\+xml)\b/i.test(type)) {
+    try {
+      expectOk(status)
+      const type = response.headers["content-type"] ?? "text/html"
+      if (!/^\s*(text\/html|application\/xhtml\+xml)\b/i.test(type)) {
+        throw new Failure("not-a-page")
+      }
+      const body = await readLimited(decompressed(response), PAGE_SIZE_LIMIT)
+      return decode(body, charset(type))
+    } finally {
       response.destroy()
-      throw new Failure("not-a-page")
     }
-    return decode(await readBody(response), charset(type))
   }
 }
 
@@ -164,37 +166,19 @@ function get(
   })
 }
 
-async function readBody(response: IncomingMessage): Promise<Buffer> {
-  if (Number(response.headers["content-length"]) > PAGE_SIZE_LIMIT) {
-    response.destroy()
-    throw new Failure("too-large")
-  }
+const decompressors = new Map<string | undefined, () => Transform>([
+  ["gzip", zlib.createGunzip],
+  ["x-gzip", zlib.createGunzip],
+  ["deflate", zlib.createInflate],
+  ["br", zlib.createBrotliDecompress],
+])
 
+function decompressed(response: IncomingMessage): Readable {
   const encoding = response.headers["content-encoding"]?.trim().toLowerCase()
-  let body: Readable = response
-  if (encoding === "gzip" || encoding === "x-gzip") {
-    body = response.pipe(zlib.createGunzip())
-  } else if (encoding === "deflate") {
-    body = response.pipe(zlib.createInflate())
-  } else if (encoding === "br") {
-    body = response.pipe(zlib.createBrotliDecompress())
-  }
-
-  const chunks: Buffer[] = []
-  let size = 0
-  try {
-    for await (const chunk of body as AsyncIterable<Buffer>) {
-      size += chunk.length
-      if (size > PAGE_SIZE_LIMIT) throw new Failure("too-large")
-      chunks.push(chunk)
-    }
-  } catch (error) {
-    throw error instanceof Failure ? error : new Failure("unreachable")
-  } finally {
-    response.destroy()
-    body.destroy()
-  }
-  return Buffer.concat(chunks)
+  const decompressor = decompressors.get(encoding)
+  return decompressor
+    ? pipeline(response, decompressor(), () => undefined)
+    : response
 }
 
 function charset(contentType: string): string {

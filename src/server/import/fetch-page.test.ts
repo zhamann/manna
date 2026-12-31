@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { createServer, type Server } from "node:http"
+import { createServer, type OutgoingHttpHeaders, type Server } from "node:http"
 import type { AddressInfo } from "node:net"
 import { gzipSync } from "node:zlib"
 
@@ -44,48 +44,39 @@ let server: Server
 let base: string
 const allowLocal = { isAllowed: () => true }
 
+const html = { "content-type": "text/html" }
+const gzip = { ...html, "content-encoding": "gzip" }
+const answers = new Map<
+  string | undefined,
+  { status: number; headers: OutgoingHttpHeaders; body: string | Buffer }
+>([
+  ["/recipe", { status: 200, headers: html, body: recipePage }],
+  ["/gzip", { status: 200, headers: gzip, body: gzipSync(recipePage) }],
+  [
+    "/stalled",
+    { status: 200, headers: gzip, body: gzipSync(recipePage).subarray(0, 50) },
+  ],
+  ["/redirect", { status: 302, headers: { location: "/recipe" }, body: "" }],
+  ["/loop", { status: 301, headers: { location: "/loop" }, body: "" }],
+  ["/plain", { status: 200, headers: html, body: "Just a page" }],
+  [
+    "/image",
+    { status: 200, headers: { "content-type": "image/png" }, body: "png" },
+  ],
+  [
+    "/huge",
+    { status: 200, headers: html, body: "x".repeat(PAGE_SIZE_LIMIT + 1) },
+  ],
+  ["/forbidden", { status: 403, headers: {}, body: "no bots" }],
+])
+const missing = { status: 404, headers: {}, body: "missing" }
+
 beforeAll(async () => {
-  server = createServer((request, response) => {
-    const path = request.url ?? "/"
-    if (path === "/recipe") {
-      response.setHeader("content-type", "text/html; charset=utf-8")
-      return response.end(recipePage)
-    }
-    if (path === "/gzip") {
-      response.setHeader("content-type", "text/html")
-      response.setHeader("content-encoding", "gzip")
-      return response.end(gzipSync(recipePage))
-    }
-    if (path === "/redirect") {
-      response.statusCode = 302
-      response.setHeader("location", "/recipe")
-      return response.end()
-    }
-    if (path === "/loop") {
-      response.statusCode = 301
-      response.setHeader("location", "/loop")
-      return response.end()
-    }
-    if (path === "/plain") {
-      response.setHeader("content-type", "text/html")
-      return response.end("<html><body>Just a page</body></html>")
-    }
-    if (path === "/image") {
-      response.setHeader("content-type", "image/png")
-      return response.end("png")
-    }
-    if (path === "/huge") {
-      response.setHeader("content-type", "text/html")
-      response.write("x".repeat(PAGE_SIZE_LIMIT))
-      return response.end("x")
-    }
-    if (path === "/forbidden") {
-      response.statusCode = 403
-      return response.end("no bots")
-    }
-    if (path === "/slow") return
-    response.statusCode = 404
-    response.end("missing")
+  server = createServer(({ url }, response) => {
+    if (url === "/slow") return
+    const { status, headers, body } = answers.get(url) ?? missing
+    response.writeHead(status, headers).write(body)
+    if (url !== "/stalled") response.end()
   })
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
@@ -136,6 +127,12 @@ describe("fetchPage", () => {
     ).rejects.toMatchObject({ reason: "unreachable" })
     await expect(
       fetchPage(`${base}/slow`, { ...allowLocal, timeoutMs: 100 })
+    ).rejects.toMatchObject({ reason: "unreachable" })
+  })
+
+  it("gives up on a compressed page that never finishes", async () => {
+    await expect(
+      fetchPage(`${base}/stalled`, { ...allowLocal, timeoutMs: 100 })
     ).rejects.toMatchObject({ reason: "unreachable" })
   })
 

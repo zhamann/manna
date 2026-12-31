@@ -170,13 +170,16 @@ describe("parseRecipe", () => {
       "@type": "Recipe",
       name: "Mom&#8217;s mac &amp; cheese",
       description: "<p>Creamy &amp; <em>cheesy</em>.</p>",
-      recipeIngredient: ["&frac12; cup milk", "8 oz cheddar,&nbsp;grated"],
+      recipeIngredient: [
+        "&frac12; cup milk",
+        "8 oz Gruy&egrave;re,&nbsp;grated",
+      ],
     })
 
     const recipe = parseRecipe(html, url)
     expect(recipe?.title).toBe("Mom’s mac & cheese")
     expect(recipe?.description).toBe("Creamy & cheesy.")
-    expect(recipe?.ingredients).toEqual(["½ cup milk", "8 oz cheddar, grated"])
+    expect(recipe?.ingredients).toEqual(["½ cup milk", "8 oz Gruyère, grated"])
   })
 
   it("prefers a descriptive yield and formats durations", () => {
