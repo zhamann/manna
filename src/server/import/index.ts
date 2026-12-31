@@ -11,7 +11,7 @@ import { parseRecipe, type ImportedRecipe } from "./parse-recipe"
 export type { ImportedRecipe } from "./parse-recipe"
 
 export interface ImportOptions extends FetchPageOptions {
-  firecrawl?: FirecrawlConfig | null
+  firecrawl?: FirecrawlConfig
 }
 
 const retryable = new Set<FailureReason>([

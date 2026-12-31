@@ -9,22 +9,28 @@ import type { AddressInfo } from "node:net"
 
 import { importRecipe } from "."
 import { PAGE_SIZE_LIMIT } from "./fetch-page"
-import { fetchRenderedPage, firecrawlFromEnv } from "./firecrawl"
+import { firecrawlFromEnv } from "./firecrawl"
 
 const recipePage = `<html><head><script type="application/ld+json">${JSON.stringify(
   { "@type": "Recipe", name: "Toast", recipeIngredient: ["1 slice bread"] }
 )}</script></head></html>`
+
+const scraped = (data: object) => ({
+  json: {
+    success: true,
+    data: { rawHtml: recipePage, metadata: { statusCode: 200 }, ...data },
+  },
+})
 
 let site: Server
 let siteBase: string
 
 let firecrawl: Server
 let firecrawlBase: string
-let reply: (body: { url: string }) => { status?: number; json: unknown }
+let reply: () => { status?: number; json: unknown }
 let requests: { headers: IncomingMessage["headers"]; body: unknown }[]
 
 const allowLocal = { isAllowed: () => true }
-const firecrawlAtTestServer = () => ({ apiUrl: firecrawlBase })
 
 async function listen(server: Server) {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
@@ -37,9 +43,11 @@ async function answerAsFirecrawl(
 ) {
   const chunks: Buffer[] = []
   for await (const chunk of request) chunks.push(chunk as Buffer)
-  const body = JSON.parse(Buffer.concat(chunks).toString()) as { url: string }
-  requests.push({ headers: request.headers, body })
-  const { status = 200, json } = reply(body)
+  requests.push({
+    headers: request.headers,
+    body: JSON.parse(Buffer.concat(chunks).toString()),
+  })
+  const { status = 200, json } = reply()
   response.statusCode = status
   response.setHeader("content-type", "application/json")
   response.end(JSON.stringify(json))
@@ -72,12 +80,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   requests = []
-  reply = () => ({
-    json: {
-      success: true,
-      data: { rawHtml: recipePage, metadata: { statusCode: 200 } },
-    },
-  })
+  reply = () => scraped({})
 })
 
 afterAll(() => {
@@ -114,23 +117,29 @@ describe("importRecipe with Firecrawl", () => {
     expect(requests[0]?.headers.authorization).toBeUndefined()
   })
 
-  it.each([
-    { status: 500, json: { success: false, error: "Chrome crashed" } },
-    {
-      json: {
-        success: true,
-        data: { rawHtml: "<html></html>", metadata: { statusCode: 200 } },
-      },
-    },
-  ])("reports Manna's own error when Firecrawl answers %j", async (answer) => {
-    reply = () => answer
-    await expect(
-      importRecipe(`${siteBase}/forbidden`, {
-        ...allowLocal,
-        firecrawl: { apiUrl: firecrawlBase },
-      })
-    ).rejects.toMatchObject({ reason: "refused" })
-  })
+  it.each<[string, { status?: number; json: unknown }]>([
+    ["with an error", { status: 500, json: { success: false } }],
+    ["with a page without a recipe", scraped({ rawHtml: "<html></html>" })],
+    ["without the page", scraped({ rawHtml: undefined })],
+    ["that the site blocked it", scraped({ blocked: true })],
+    ["that the site refused it", scraped({ metadata: { statusCode: 403 } })],
+    ["that the page is missing", scraped({ metadata: { statusCode: 404 } })],
+    [
+      "with a page that is too big",
+      scraped({ rawHtml: recipePage + "x".repeat(PAGE_SIZE_LIMIT) }),
+    ],
+  ])(
+    "reports Manna's own error when Firecrawl answers %s",
+    async (_, answer) => {
+      reply = () => answer
+      await expect(
+        importRecipe(`${siteBase}/forbidden`, {
+          ...allowLocal,
+          firecrawl: { apiUrl: firecrawlBase },
+        })
+      ).rejects.toMatchObject({ reason: "refused" })
+    }
+  )
 
   it("reports Manna's own error when Firecrawl can't be reached", async () => {
     await expect(
@@ -150,45 +159,6 @@ describe("importRecipe with Firecrawl", () => {
       importRecipe(`${siteBase}/image`, { ...allowLocal, ...options })
     ).rejects.toMatchObject({ reason: "not-a-page" })
     expect(requests).toHaveLength(0)
-  })
-})
-
-describe("fetchRenderedPage", () => {
-  it.each([
-    [403, "refused"],
-    [404, "unreachable"],
-  ] as const)(
-    "passes on a %i the site answered Firecrawl with as %s",
-    async (statusCode, reason) => {
-      reply = () => ({
-        json: {
-          success: true,
-          data: { rawHtml: "", metadata: { statusCode } },
-        },
-      })
-      await expect(
-        fetchRenderedPage("https://example.com/", firecrawlAtTestServer())
-      ).rejects.toMatchObject({ reason })
-    }
-  )
-
-  it("refuses documents and pages that are too big", async () => {
-    reply = () => ({
-      json: { success: true, data: { markdown: "# A PDF", metadata: {} } },
-    })
-    await expect(
-      fetchRenderedPage("https://example.com/", firecrawlAtTestServer())
-    ).rejects.toMatchObject({ reason: "not-a-page" })
-
-    reply = () => ({
-      json: {
-        success: true,
-        data: { rawHtml: "x".repeat(PAGE_SIZE_LIMIT + 1), metadata: {} },
-      },
-    })
-    await expect(
-      fetchRenderedPage("https://example.com/", firecrawlAtTestServer())
-    ).rejects.toMatchObject({ reason: "too-large" })
   })
 })
 

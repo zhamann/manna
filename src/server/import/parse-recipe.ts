@@ -1,3 +1,5 @@
+import { decodeHTMLStrict } from "entities"
+
 import { splitLines } from "@/lib/lines"
 import type { RecipeInput } from "@/server/library"
 import { RECIPE_LIMITS } from "@/server/limits"
@@ -18,7 +20,7 @@ export function parseRecipe(
   sourceUrl: string
 ): ImportedRecipe | undefined {
   for (const [, script = ""] of html.matchAll(jsonLdScript)) {
-    const node = findRecipe(parseJson(script))
+    const node = nodes(parseJson(script)).find(isRecipe)
     if (!node) continue
 
     const recipe: ImportedRecipe = {
@@ -52,29 +54,16 @@ function parseJson(script: string): unknown {
   }
 }
 
-function findRecipe(value: unknown, depth = 0): Node | undefined {
-  if (depth > 8 || !value || typeof value !== "object") return undefined
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      const found = findRecipe(item, depth + 1)
-      if (found) return found
-    }
-    return undefined
-  }
-  if (!isNode(value)) return undefined
-  const node = value
-  if (list(node["@type"]).some((type) => typeName(type) === "Recipe")) {
-    return node
-  }
-  for (const child of Object.values(node)) {
-    const found = findRecipe(child, depth + 1)
-    if (found) return found
-  }
-  return undefined
+function* nodes(value: unknown, depth = 0): Generator<Node> {
+  if (depth > 8 || typeof value !== "object" || value === null) return
+  if (isNode(value)) yield value
+  for (const child of Object.values(value)) yield* nodes(child, depth + 1)
 }
 
-function typeName(type: unknown): string | undefined {
-  return typeof type === "string" ? type.split(/[/:#]/).pop() : undefined
+function isRecipe(node: Node): boolean {
+  return list(node["@type"]).some(
+    (type) => typeof type === "string" && /(?:^|[/:#])Recipe$/.test(type)
+  )
 }
 
 function list(value: unknown): unknown[] {
@@ -84,21 +73,18 @@ function list(value: unknown): unknown[] {
 
 function instructions(value: unknown, depth = 0): string[] {
   if (depth > 4) return []
-  if (typeof value === "string") return paragraphs(value)
   return list(value).flatMap((item): string[] => {
     if (typeof item === "string") return paragraphs(item)
     if (!isNode(item)) return []
-    const node = item
-    if (node.itemListElement) {
-      return instructions(node.itemListElement, depth + 1)
-    }
-    return paragraphs(str(node.text ?? node.name ?? node.description))
+    return item.itemListElement
+      ? instructions(item.itemListElement, depth + 1)
+      : paragraphs(str(item.text ?? item.name ?? item.description))
   })
 }
 
 function paragraphs(value: string): string[] {
   const broken = value.replace(/<\s*(?:br|\/p|\/li|\/div)\b[^>]*>/gi, "\n")
-  return splitLines(decodeEntities(stripTags(broken)))
+  return splitLines(decodeHTMLStrict(stripTags(broken)))
     .map((line) => line.replace(/\s+/g, " ").trim())
     .filter(Boolean)
 }
@@ -111,7 +97,7 @@ function lines(values: string[]): string[] {
 }
 
 function text(value: unknown): string {
-  return decodeEntities(stripTags(str(value)))
+  return decodeHTMLStrict(stripTags(str(value)))
     .replace(/\s+/g, " ")
     .trim()
 }
@@ -120,10 +106,7 @@ function str(value: unknown): string {
   if (typeof value === "string") return value
   if (typeof value === "number") return String(value)
   if (Array.isArray(value)) return str(value[0])
-  if (value && typeof value === "object" && "@value" in value) {
-    return str(value["@value"])
-  }
-  return ""
+  return isNode(value) ? str(value["@value"]) : ""
 }
 
 function servings(value: unknown): string {
@@ -131,23 +114,23 @@ function servings(value: unknown): string {
   return yields.find((item) => /[a-z]/i.test(item)) ?? yields[0] ?? ""
 }
 
-const isoDuration =
-  /^P(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$/i
-
 function duration(value: unknown): string {
   const raw = text(value)
-  const match = isoDuration.exec(raw)
-  if (!match || raw.toUpperCase() === "P" || raw.toUpperCase() === "PT") {
-    return raw
+  const total = isoMinutes(raw)
+  if (total === undefined) return raw
+  const hours = Math.floor(total / 60)
+  const minutes = total % 60
+  return [hours && `${hours} hr`, minutes && `${minutes} min`]
+    .filter(Boolean)
+    .join(" ")
+}
+
+function isoMinutes(iso: string): number | undefined {
+  try {
+    return Math.round(Temporal.Duration.from(iso).total("minutes"))
+  } catch {
+    return undefined
   }
-  const [days = 0, hours = 0, minutes = 0, seconds = 0] = match
-    .slice(1)
-    .map((part) => Number(part ?? 0))
-  const total = Math.round(days * 24 * 60 + hours * 60 + minutes + seconds / 60)
-  if (total <= 0) return ""
-  const h = Math.floor(total / 60)
-  const m = total % 60
-  return [h && `${h} hr`, m && `${m} min`].filter(Boolean).join(" ")
 }
 
 function clip(value: string, max: number): string {
@@ -164,50 +147,4 @@ function stripTags(value: string): string {
     stripped = stripped.replace(/<[a-z/!?][^>]*(?:>|$)/gi, "")
   }
   return stripped
-}
-
-const namedEntities: Record<string, string> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: " ",
-  ndash: "–",
-  mdash: "—",
-  hellip: "…",
-  lsquo: "‘",
-  rsquo: "’",
-  ldquo: "“",
-  rdquo: "”",
-  deg: "°",
-  frac12: "½",
-  frac13: "⅓",
-  frac14: "¼",
-  frac23: "⅔",
-  frac34: "¾",
-  times: "×",
-  eacute: "é",
-  egrave: "è",
-  agrave: "à",
-  ccedil: "ç",
-  ntilde: "ñ",
-  uuml: "ü",
-  ouml: "ö",
-  auml: "ä",
-}
-
-function decodeEntities(value: string): string {
-  return value.replace(
-    /&(?:#(\d+)|#x([\da-f]+)|([a-z][a-z\d]*));/gi,
-    (entity, decimal: string, hex: string, name: string) => {
-      if (decimal || hex) {
-        const code = decimal ? Number(decimal) : parseInt(hex, 16)
-        return code > 0 && code <= 0x10ffff
-          ? String.fromCodePoint(code)
-          : entity
-      }
-      return namedEntities[name.toLowerCase()] ?? entity
-    }
-  )
 }
