@@ -21,6 +21,10 @@ perf = "error"
 "no-underscore-dangle" = "off"
 "@typescript-eslint/consistent-return" = "off"
 "bun/no-restricted-text" = ["error", { patterns = [{ pattern = '^(?!(?://|/\*)[\s*!]*(?:WARNING:|eslint-|oxlint-|@ts-|prettier-ignore|[@#]__PURE__|/\s*<reference))[\s\S]', in = ["comments"], message = "Remove this comment; express meaning in code and rationale in the PR. Keep tool directives and single-line WARNING: comments for dangerous recurring footguns." }] }]
+"complexity" = ["error", { max = 10 }]
+"max-depth" = ["error", { max = 3 }]
+"max-params" = ["error", { max = 4 }]
+"no-nested-ternary" = "error"
 "max-lines" = ["warn", { max = 500, skipBlankLines = false, skipComments = false }]
 "no-restricted-syntax" = ["error",
   { selector = 'CallExpression[callee.property.name="catch"] > :function[body.type="BlockStatement"][body.body.length=0]', message = "Don't swallow a rejection; handle it or let it fail." },
@@ -50,15 +54,21 @@ perf = "error"
 "@typescript-eslint/no-empty-object-type" = "error"
 "@typescript-eslint/no-explicit-any" = "error"
 "@typescript-eslint/no-namespace" = ["error", { allowDeclarations = false }]
+"@typescript-eslint/no-non-null-assertion" = "error"
 "@typescript-eslint/no-require-imports" = "error"
+"@typescript-eslint/no-unnecessary-condition" = "error"
 "@typescript-eslint/no-unsafe-function-type" = "error"
 "@typescript-eslint/no-unused-expressions" = ["error", { allowShortCircuit = false, allowTernary = false }]
 "@typescript-eslint/no-unused-vars" = ["error", { argsIgnorePattern = "(?!)", varsIgnorePattern = "(?!)", caughtErrorsIgnorePattern = "(?!)", destructuredArrayIgnorePattern = "(?!)", ignoreRestSiblings = false }]
+"@typescript-eslint/prefer-nullish-coalescing" = "error"
+"@typescript-eslint/prefer-optional-chain" = "error"
+"@typescript-eslint/switch-exhaustiveness-check" = "error"
 
 [[lint.overrides]]
 files = ["**/*.test.ts", "**/*.test.tsx"]
 
 [lint.overrides.rules]
+"@typescript-eslint/no-non-null-assertion" = "off"
 "@typescript-eslint/no-unsafe-type-assertion" = "off"
 "@typescript-eslint/require-await" = "off"
 "vitest/expect-expect" = "error"

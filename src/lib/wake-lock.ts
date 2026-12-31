@@ -42,15 +42,17 @@ export function screenWakeLock(
   let lock: HeldWakeLock | undefined
   let enabled = false
 
+  const isHeld = () => lock !== undefined
+  const mayAsk = () => enabled && page.visibilityState === "visible"
+
   async function request(): Promise<boolean> {
-    if (lock) return true
-    if (!enabled || !wakeLock) return false
-    if (page.visibilityState !== "visible") return false
+    if (isHeld()) return true
+    if (!wakeLock || !mayAsk()) return false
     try {
       const sentinel = await wakeLock.request("screen")
-      if (!enabled || lock) {
+      if (!enabled || isHeld()) {
         await sentinel.release()
-        return Boolean(lock)
+        return isHeld()
       }
       lock = sentinel
       sentinel.addEventListener("release", () => {
